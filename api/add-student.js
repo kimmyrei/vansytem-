@@ -1,7 +1,10 @@
+const security = require("../lib/security");
 const { ObjectId } = require("mongodb");
 const { connectToDatabase } = require("./_db");
 
 module.exports = async function handler(req, res) {
+  security.noCache(res);
+  if (!security.safeOrigin(req,res)) return;
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
@@ -11,7 +14,10 @@ module.exports = async function handler(req, res) {
 
   try {
     const data = req.body || {};
-    const parentId = (data.parentId || "").trim();
+    const { db } = await connectToDatabase();
+    const account = await security.requireAccount(db,req,res,"parent");
+    if (!account) return;
+    const parentId = account._id.toString();
 
     if (!parentId) {
       return res.status(400).json({
@@ -36,8 +42,6 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const { db } = await connectToDatabase();
-
     let parentObjectId;
     try {
       parentObjectId = new ObjectId(parentId);
@@ -59,7 +63,7 @@ module.exports = async function handler(req, res) {
 
     const now = new Date();
     const serviceStartMonth =
-      `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      security.malaysiaMonth(now);
 
     const child = {
       parentId: parent._id.toString(),
@@ -95,11 +99,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Failed to save child details.",
-      error: {
-        name: error.name,
-        message: error.message
-      }
+      message: "Failed to save child details."
     });
   }
 };

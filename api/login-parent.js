@@ -1,7 +1,10 @@
+const security = require("../lib/security");
 const bcrypt = require("bcryptjs");
 const { connectToDatabase } = require("./_db");
 
 module.exports = async function handler(req, res) {
+  security.noCache(res);
+  if (!security.safeOrigin(req,res)) return;
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
@@ -26,7 +29,7 @@ module.exports = async function handler(req, res) {
 
     const parent = await db.collection("parents").findOne({ email });
 
-    if (!parent) {
+    if (!parent || parent.archivedAt || (parent.status || "Active") !== "Active") {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password. Please register first or check your login details."
@@ -42,6 +45,7 @@ module.exports = async function handler(req, res) {
       });
     }
 
+    await security.startSession(db,req,res,"parent",parent);
     return res.status(200).json({
       success: true,
       message: "Login successful.",
@@ -57,11 +61,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Parent login failed.",
-      error: {
-        name: error.name,
-        message: error.message
-      }
+      message: "Parent login failed."
     });
   }
 };

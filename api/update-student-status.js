@@ -1,3 +1,4 @@
+const security = require("../lib/security");
 const { ObjectId } = require("mongodb");
 const { connectToDatabase } = require("./_db");
 
@@ -6,6 +7,8 @@ function isValidServiceStartMonth(value) {
 }
 
 module.exports = async function handler(req, res) {
+  security.noCache(res);
+  if (!security.safeOrigin(req,res)) return;
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
@@ -37,10 +40,11 @@ module.exports = async function handler(req, res) {
     }
 
     const { db } = await connectToDatabase();
+    if (!await security.requireAccount(db,req,res,"admin")) return;
 
     const student = await db
       .collection("students")
-      .findOne({ _id: studentObjectId });
+      .findOne({ _id: studentObjectId, archivedAt: {$exists:false} });
 
     if (!student) {
       return res.status(404).json({
@@ -50,25 +54,19 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "remove-student") {
-      await db
-        .collection("students")
-        .deleteOne({ _id: studentObjectId });
-
-      await db
-        .collection("payments")
-        .deleteMany({ studentId });
+      await db.collection("students").updateOne({_id:studentObjectId},{$set:{status:"Rejected",archivedAt:new Date(),updatedAt:new Date()}});
 
       return res.status(200).json({
         success: true,
         message:
-          "Student and related payment records removed successfully."
+          "Student archived. Financial records preserved."
       });
     }
 
     if (action === "update-amount") {
       const monthlyAmount = Number(data.monthlyAmount || 0);
 
-      if (!monthlyAmount || monthlyAmount <= 0) {
+      if (!Number.isFinite(monthlyAmount) || monthlyAmount <= 0) {
         return res.status(400).json({
           success: false,
           message: "Please enter a valid payment amount in RM."
@@ -154,11 +152,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Failed to update student record.",
-      error: {
-        name: error.name,
-        message: error.message
-      }
+      message: "Failed to update student record."
     });
   }
 };

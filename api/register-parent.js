@@ -1,7 +1,10 @@
+const security = require("../lib/security");
 const bcrypt = require("bcryptjs");
 const { connectToDatabase } = require("./_db");
 
 module.exports = async function handler(req, res) {
+  security.noCache(res);
+  if (!security.safeOrigin(req,res)) return;
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
@@ -66,11 +69,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Parent registration failed.",
-      error: {
-        name: error.name,
-        message: error.message
-      }
+      message: "Parent registration failed."
     });
   }
 };

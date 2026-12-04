@@ -1,3 +1,6 @@
+const bcrypt = require("bcryptjs");
+const crypto = require("node:crypto");
+const security = require("../lib/security");
 const { ObjectId } = require("mongodb");
 const { connectToDatabase } = require("./_db");
 
@@ -21,11 +24,11 @@ function paymentStatusFromPayments(payments) {
 async function getParents(db, res) {
   const parentsRaw = await db
     .collection("parents")
-    .find({})
+    .find({archivedAt:{$exists:false}})
     .sort({ createdAt: -1 })
     .toArray();
 
-  const studentsRaw = await db.collection("students").find({}).toArray();
+  const studentsRaw = await db.collection("students").find({archivedAt:{$exists:false}}).toArray();
   const paymentsRaw = await db.collection("payments").find({}).sort({ createdAt: -1 }).toArray();
 
   const parents = parentsRaw.map(parent => {
@@ -123,7 +126,7 @@ async function updateParentStatus(db, data, res) {
   }
 
   const result = await db.collection("parents").updateOne(
-    { _id: parentObjectId },
+    { _id: parentObjectId, archivedAt: { $exists: false } },
     {
       $set: {
         status,
@@ -182,39 +185,31 @@ async function deleteParent(db, data, res) {
     .find({
       $or: [
         { parentId },
-        { parentEmail }
+        { parentId: {$in:[null, ""]}, parentEmail }
       ]
     })
     .toArray();
 
   const studentIds = students.map(student => student._id.toString());
 
-  await db.collection("payments").deleteMany({
-    $or: [
-      { parentId },
-      { parentEmail },
-      { studentId: { $in: studentIds } }
-    ]
-  });
-
-  await db.collection("students").deleteMany({
-    $or: [
-      { parentId },
-      { parentEmail }
-    ]
-  });
-
-  await db.collection("parents").deleteOne({ _id: parentObjectId });
+  const archivedAt = new Date();
+  await db.collection("parents").updateOne({_id:parentObjectId},{$set:{status:"Rejected",archivedAt,updatedAt:archivedAt}});
+  await db.collection("students").updateMany({_id:{$in:students.map(s=>s._id)}},{$set:{status:"Rejected",archivedAt,updatedAt:archivedAt}});
+  await db.collection("sessions").deleteMany({role:"parent",accountId:parentId});
 
   return res.status(200).json({
     success: true,
-    message: "Parent, children and payment records deleted successfully."
+    message: "Parent and children archived. Financial records have been preserved."
   });
 }
 
 module.exports = async function handler(req, res) {
+  security.noCache(res);
+  if (!security.safeOrigin(req,res)) return;
   try {
     const { db } = await connectToDatabase();
+    const admin = await security.requireAccount(db,req,res,"admin");
+    if (!admin) return;
 
     if (req.method === "GET") {
       return getParents(db, res);
@@ -224,6 +219,15 @@ module.exports = async function handler(req, res) {
       const data = req.body || {};
       const action = (data.action || "").trim();
 
+      if (action === "reset-parent-password") {
+        if (!await bcrypt.compare(String(data.adminPassword||""),admin.passwordHash)) return res.status(403).json({success:false,message:"Admin password confirmation failed."});
+        if (!ObjectId.isValid(data.parentId)) return res.status(400).json({success:false,message:"Invalid parent ID."});
+        const temporaryPassword = crypto.randomBytes(12).toString("base64url");
+        const result = await db.collection("parents").updateOne({_id:new ObjectId(data.parentId),status:"Active",archivedAt:{$exists:false}},{$set:{passwordHash:await bcrypt.hash(temporaryPassword,12),updatedAt:new Date()}});
+        if (!result.matchedCount) return res.status(404).json({success:false,message:"Active parent not found."});
+        await db.collection("sessions").deleteMany({role:"parent",accountId:data.parentId});
+        return res.status(200).json({success:true,temporaryPassword});
+      }
       if (action === "update-parent-status") {
         return updateParentStatus(db, data, res);
       }
@@ -245,11 +249,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Admin parents request failed.",
-      error: {
-        name: error.name,
-        message: error.message
-      }
+      message: "Admin parents request failed."
     });
   }
 };
