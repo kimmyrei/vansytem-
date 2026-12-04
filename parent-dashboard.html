@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#143f73">
     <title>Parent Dashboard | MUTHAQUS GLOBAL ENTERPRISE</title>
     <link rel="stylesheet" href="./style.css">
-</head>
+<link rel="stylesheet" href="operations.css"></head>
 <body class="page-parent-dashboard step70-parent-dashboard step71-parent-mobile-dashboard step99-compact-parent-summary">
 
 <div class="app-shell">
@@ -291,12 +291,13 @@
                 </table>
             </div>
         </section>
-    </main>
+    <section class="ops-panel" style="margin:20px 0"><h2>Help & Service Requests</h2><p>Send a service enquiry, feedback, complaint or address-change request to the administrator.</p><form id="parentRequestForm"><label>Subject<select name="subject" required><option value="">Choose a subject</option><option>Address change</option><option>Schedule enquiry</option><option>Payment enquiry</option><option>Feedback or complaint</option><option>Other service request</option></select></label><label>Details<textarea name="details" maxlength="5000" required rows="4"></textarea></label><button class="ops-btn" type="submit">Submit request</button></form><p id="parentRequestMessage" role="status"></p><h3>My requests</h3><div id="parentRequestList"></div></section>
+</main>
 </div>
 
 <script src="app.js"></script>
 <script>loadParentDashboard();</script>
-</body>
+<script src="parent-requests.js"></script></body>
 </html>
 <!-- MUTHAQUS_STEP71_PARENT_DASHBOARD_MOBILE_POLISH -->
 <!-- MUTHAQUS_STEP99_COMPACT_PARENT_SUMMARY_LAYOUT -->

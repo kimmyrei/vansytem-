@@ -1,5 +1,5 @@
 const CACHE_VERSION =
-    "muthaqus-pwa-v109110-5";
+    "muthaqus-pwa-v2-security-1";
 
 const STATIC_CACHE =
     `${CACHE_VERSION}-static`;

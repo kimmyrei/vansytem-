@@ -529,13 +529,14 @@ function requireParentLogin() {
     return parent;
 }
 
-function parentLogout() {
+async function parentLogout() {
+    try { await fetch("/api/parent-dashboard", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"logout"})}); } catch(e) { alert("Unable to end the server session. Reconnect and logout again."); return; }
     localStorage.removeItem(VS.currentParentKey);
     localStorage.removeItem("muthaqus_parent_last_activity");
     window.location.href = "index.html";
 }
 
-function adminLogout() {
+async function adminLogout() {
     const admin = getCurrentAdmin();
 
     if (admin) {
@@ -547,6 +548,7 @@ function adminLogout() {
         });
     }
 
+    try { await fetch("/api/admin-dashboard", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"logout"})}); } catch(e) { alert("Unable to end the server session. Reconnect and logout again."); return; }
     localStorage.removeItem(VS.adminKey);
     localStorage.removeItem("muthaqus_admin_last_activity");
     window.location.href = "index.html";
@@ -4890,7 +4892,7 @@ async function updateStudentStatus(childId, status) {
 }
 
 async function removeStudent(childId) {
-    const confirmRemove = confirm("Are you sure you want to remove this student? Related payment records will also be removed.");
+    const confirmRemove = confirm("Archive this student? Historical payment records will be preserved.");
 
     if (!confirmRemove) return;
 
@@ -4913,7 +4915,7 @@ async function removeStudent(childId) {
             return;
         }
 
-        alert("Student removed successfully.");
+        alert("Student archived. Financial records preserved.");
         loadAdminStudents();
     } catch (error) {
         alert("Remove student error: " + error.message);
@@ -5474,7 +5476,7 @@ async function updateParentStatus(parentId, status) {
 }
 
 async function removeParentAndRecords(parentId) {
-    const confirmRemove = confirm("Delete this parent account? This will also delete their children and payment records.");
+    const confirmRemove = confirm("Archive this parent and their children? Historical payment records will be preserved.");
 
     if (!confirmRemove) return;
 
@@ -5497,7 +5499,7 @@ async function removeParentAndRecords(parentId) {
             return;
         }
 
-        alert("Parent, children and payment records deleted successfully.");
+        alert("Parent and children archived. Financial records preserved.");
         loadAdminParents();
     } catch (error) {
         alert("Delete parent error: " + error.message);
@@ -7472,6 +7474,8 @@ async function restoreSystemBackup() {
         : "Merge this backup with current records? Matching records will be updated.";
 
     if (!confirm(warning)) return;
+    const adminPassword = prompt("Confirm your superadmin password to restore the backup:");
+    if (!adminPassword) return;
 
     const button = document.getElementById("restoreBackupButton");
     const originalText = button?.innerText || "";
@@ -7487,6 +7491,7 @@ async function restoreSystemBackup() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 action: "restore-backup",
+                adminPassword,
                 mode,
                 confirmation,
                 adminUsername: admin.username || "admin",
@@ -7554,11 +7559,12 @@ async function downloadSystemBackup() {
     );
 
     if (!confirmBackup) return;
+    const adminPassword = prompt("Confirm your superadmin password to export the backup:");
+    if (!adminPassword) return;
 
     try {
         const response = await fetch(
-            "/api/admin-dashboard?action=backup&username=" +
-            encodeURIComponent(admin.username || "admin")
+            "/api/admin-dashboard", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"backup",adminPassword})}
         );
         const result = await response.json();
 
@@ -7779,6 +7785,7 @@ function buildMutahusMobileFeatureItems(page) {
     if (isMutahusMobileAdminPage(page)) {
         items += mutahusMobileLink("admin-dashboard.html", "📊", "Dashboard", page);
         items += mutahusMobileLink("admin-students.html", "🎒", "Students", page);
+        items += mutahusMobileLink("admin-operations.html", "🚐", "Operations", page);
         items += mutahusMobileLink("admin-parents.html", "👨‍👩‍👧", "Parents", page);
         items += mutahusMobileLink("admin-payments.html", "💳", "Payments", page);
         items += mutahusMobileLink("admin-announcements.html", "📢", "Announcements", page);
@@ -18204,3 +18211,17 @@ document.addEventListener(
 );
 
 /* MUTHAQUS_ADMIN_PAYMENT_MOBILE_SYSTEMATIC */
+
+(function secureSessionExpiry(){
+ const original = window.fetch.bind(window);
+ window.fetch=async function(input,options){
+  const response=await original(input,options);
+  const page=location.pathname.split('/').pop();
+  const url=typeof input==='string'?input:input?.url||'';
+  if(response.status===401 && url.includes('/api/') && !url.includes('login-parent') && (await response.clone().json().catch(()=>({}))).message?.startsWith('Your session has expired')){
+   if(page.startsWith('admin-')&&page!=='admin-login.html'){localStorage.removeItem(VS.adminKey);location.replace('admin-login.html');}
+   else if(['parent-dashboard.html','parent-profile.html','add-student.html','upload-payment.html','parent-rules.html'].includes(page)){localStorage.removeItem(VS.currentParentKey);location.replace('parent-login.html');}
+  }
+  return response;
+ };
+})();
