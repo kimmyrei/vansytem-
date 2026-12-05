@@ -25826,3 +25826,888 @@ html[data-theme="dark"] .admin-mobile-bottom a.active {
         animation-iteration-count: 1 !important;
     }
 }
+
+/* ============================================================
+   MUTHAQUS GLOBAL — DRIVER ADMIN PAGE POLISH
+   CSS-only repair for categorized admin navigation + driver UI.
+   No HTML, JavaScript, API, route, or database changes.
+   ============================================================ */
+
+:root {
+    --mg-navy-950: #09233d;
+    --mg-navy-900: #0d3154;
+    --mg-navy-800: #12436d;
+    --mg-blue-700: #1766ad;
+    --mg-blue-600: #2478c8;
+    --mg-blue-100: #e8f2fc;
+    --mg-ink: #173b5c;
+    --mg-muted: #71849a;
+    --mg-line: #dce6f0;
+    --mg-surface: #ffffff;
+    --mg-page: #f3f7fc;
+    --mg-shadow: 0 14px 36px rgba(18, 55, 89, 0.075);
+}
+
+/* Keep every categorized sidebar item inside the sidebar width. */
+.admin-side {
+    flex: 0 0 276px !important;
+    width: 276px !important;
+    min-width: 276px !important;
+    max-width: 276px !important;
+    height: 100vh;
+    min-height: 100vh !important;
+    padding: 22px 15px 18px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(205, 226, 244, .35) transparent;
+}
+
+.admin-side .sidebar-brand {
+    width: 100%;
+    min-width: 0;
+    gap: 11px;
+    padding: 2px 5px 19px;
+    margin: 0 0 18px;
+    box-sizing: border-box;
+}
+
+.admin-side .sidebar-brand > span {
+    flex: 0 0 46px;
+    width: 46px !important;
+    height: 46px;
+    font-size: 23px;
+    border-radius: 14px;
+}
+
+.admin-side .sidebar-brand > div {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.admin-side .sidebar-brand strong {
+    font-size: 12px;
+    line-height: 1.35;
+    letter-spacing: .035em;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.admin-side .sidebar-brand small {
+    margin-top: 4px;
+    font-size: 9px;
+    letter-spacing: .12em;
+}
+
+.admin-side .sidebar-menu.sidebar-menu-categorized {
+    display: flex !important;
+    flex: 1 0 auto;
+    flex-direction: column !important;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 17px !important;
+    width: 100%;
+    min-width: 0;
+    padding: 0 0 12px;
+    margin: 0;
+    overflow: visible;
+}
+
+.admin-side .sidebar-menu-categorized .sidebar-nav-group {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.admin-side .sidebar-menu-categorized .sidebar-nav-label {
+    display: block;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 0;
+    margin: 0 8px 3px;
+    padding: 0 7px;
+    color: #91b5d5;
+    font-size: 9px;
+    font-weight: 850;
+    line-height: 1.4;
+    letter-spacing: .16em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.admin-side .sidebar-menu-categorized .sidebar-nav-group > a {
+    display: flex !important;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    margin: 0;
+    padding: 7px 10px !important;
+    border: 1px solid transparent;
+    border-radius: 13px;
+    color: #eaf4fc;
+    font-size: 13px;
+    font-weight: 750;
+    line-height: 1.3;
+    text-align: left;
+    text-decoration: none;
+    white-space: normal;
+    overflow: hidden;
+    transform: none !important;
+    box-sizing: border-box;
+    transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+
+.admin-side .sidebar-menu-categorized .sidebar-nav-group > a:hover {
+    background: rgba(255, 255, 255, .095);
+    border-color: rgba(219, 237, 251, .10);
+    box-shadow: inset 3px 0 0 rgba(160, 211, 248, .55);
+    transform: none !important;
+}
+
+.admin-side .sidebar-menu-categorized .sidebar-nav-group > a.active,
+.admin-side .sidebar-menu-categorized .sidebar-nav-group > a[aria-current="page"] {
+    color: #ffffff;
+    background: linear-gradient(105deg, rgba(94, 165, 222, .28), rgba(255, 255, 255, .105));
+    border-color: rgba(173, 216, 247, .24);
+    box-shadow: inset 3px 0 0 #9bd2f7, 0 7px 18px rgba(2, 19, 34, .12);
+}
+
+/* The old global rule gave every span inside a menu link a 30px width.
+   Explicitly reset the text span so labels no longer wrap one syllable per line. */
+.admin-side .sidebar-menu-categorized .sidebar-nav-group > a > span:first-child {
+    display: grid;
+    place-items: center;
+    flex: 0 0 34px;
+    width: 34px !important;
+    min-width: 34px;
+    max-width: 34px;
+    height: 34px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid rgba(226, 241, 252, .12);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .085);
+    color: #ffffff;
+    font-size: 16px;
+    line-height: 1;
+    text-align: center;
+}
+
+.admin-side .sidebar-menu-categorized .sidebar-nav-group > a > span.sidebar-nav-text {
+    display: block;
+    flex: 1 1 auto;
+    width: auto !important;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: 1.3;
+    text-align: left;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: normal;
+    hyphens: none;
+}
+
+.admin-side .sidebar-bottom {
+    flex: 0 0 auto;
+    width: 100%;
+    margin-top: auto;
+    padding-top: 15px;
+}
+
+.admin-side .mini-help {
+    padding: 14px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+}
+
+.admin-side .mini-help strong {
+    display: block;
+    color: #ffffff;
+    font-size: 13px;
+}
+
+.admin-side .mini-help p {
+    margin-top: 5px;
+    color: #c3d9eb;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.admin-side .logout-btn {
+    min-height: 43px;
+    margin-top: 0;
+    padding: 10px 13px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 12px;
+    background: rgba(220, 66, 66, .16);
+    color: #ffe1e1;
+    font-size: 13px;
+    justify-content: flex-start;
+}
+
+/* Driver management page canvas and hero. */
+body.admin-drivers-page {
+    min-height: 100vh;
+    color: var(--mg-ink);
+    background: var(--mg-page);
+}
+
+.admin-drivers-page .app-shell {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    min-height: 100vh;
+    background:
+        radial-gradient(circle at 93% 4%, rgba(47, 126, 194, .08), transparent 28%),
+        linear-gradient(180deg, #f7faff 0%, #f1f6fb 100%);
+}
+
+.admin-drivers-page .app-main {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    padding: 30px clamp(22px, 3.2vw, 48px) 52px;
+    box-sizing: border-box;
+}
+
+.admin-drivers-page .driver-admin-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: 154px;
+    margin: 0 0 24px;
+    padding: 28px 34px;
+    border: 1px solid #e0e9f2;
+    border-radius: 25px;
+    background:
+        radial-gradient(circle at 93% 0%, rgba(40, 120, 200, .105), transparent 34%),
+        #ffffff;
+    box-shadow: var(--mg-shadow);
+}
+
+.admin-drivers-page .driver-admin-hero .page-kicker {
+    display: inline-block;
+    color: #2875b7;
+    font-size: 10px;
+    font-weight: 850;
+    letter-spacing: .17em;
+}
+
+.admin-drivers-page .driver-admin-hero h1 {
+    margin: 8px 0 5px;
+    color: #123c61;
+    font-size: clamp(29px, 3.1vw, 42px);
+    font-weight: 850;
+    line-height: 1.08;
+    letter-spacing: -.045em;
+}
+
+.admin-drivers-page .driver-admin-hero p {
+    max-width: 660px;
+    margin: 0;
+    color: #71849a;
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+.admin-drivers-page .driver-admin-hero .btn {
+    flex: 0 0 auto;
+    margin: 0;
+    white-space: nowrap;
+}
+
+/* Small API feedback banner. */
+.admin-drivers-page .driver-admin-message {
+    display: none;
+    margin: 0 0 18px;
+    padding: 13px 16px;
+    border: 1px solid #cfe1f2;
+    border-radius: 13px;
+    background: #eef6fd;
+    color: #1b5b91;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.admin-drivers-page .driver-admin-message:not(:empty) {
+    display: block;
+}
+
+/* Driver KPI cards. */
+.admin-drivers-page .driver-admin-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 15px;
+    width: 100%;
+    margin: 0 0 22px;
+}
+
+.admin-drivers-page .driver-admin-summary > article {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-width: 0;
+    min-height: 96px;
+    padding: 17px 18px;
+    border: 1px solid #e0e9f2;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, .96);
+    box-shadow: 0 8px 24px rgba(17, 55, 89, .055);
+}
+
+.admin-drivers-page .driver-admin-summary > article > span {
+    display: grid;
+    flex: 0 0 43px;
+    place-items: center;
+    width: 43px;
+    height: 43px;
+    border: 1px solid #dfebf6;
+    border-radius: 13px;
+    background: #f2f7fc;
+    font-size: 19px;
+}
+
+.admin-drivers-page .driver-admin-summary > article > div {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.admin-drivers-page .driver-admin-summary small {
+    color: #73869a;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.35;
+}
+
+.admin-drivers-page .driver-admin-summary strong {
+    color: #153d60;
+    font-size: 25px;
+    font-weight: 850;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Account form and guidance cards. */
+.admin-drivers-page .driver-admin-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(270px, .85fr);
+    align-items: start;
+    gap: 20px;
+    width: 100%;
+    margin: 0 0 22px;
+}
+
+.admin-drivers-page .driver-admin-card {
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid #dfe8f1;
+    border-radius: 20px;
+    background: #ffffff;
+    box-shadow: 0 10px 28px rgba(16, 52, 84, .06);
+}
+
+.admin-drivers-page .driver-admin-card-heading,
+.admin-drivers-page .driver-directory-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 0 20px;
+}
+
+.admin-drivers-page .driver-admin-kicker {
+    display: inline-block;
+    margin: 0 0 7px;
+    color: #2875b7;
+    font-size: 10px;
+    font-weight: 850;
+    letter-spacing: .15em;
+    line-height: 1.35;
+}
+
+.admin-drivers-page .driver-admin-card h2,
+.admin-drivers-page .driver-directory-header h2 {
+    margin: 0 0 6px;
+    color: #173e60;
+    font-size: 20px;
+    font-weight: 850;
+    line-height: 1.25;
+    letter-spacing: -.025em;
+}
+
+.admin-drivers-page .driver-admin-card-heading p,
+.admin-drivers-page .driver-directory-header p {
+    margin: 0;
+    color: #75879a;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.admin-drivers-page .driver-admin-card-heading > span:last-child {
+    display: grid;
+    flex: 0 0 39px;
+    place-items: center;
+    width: 39px;
+    height: 39px;
+    border-radius: 12px;
+    background: #eaf3fc;
+    color: #236dae;
+    font-size: 23px;
+    font-weight: 500;
+}
+
+.admin-drivers-page .driver-admin-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 17px 16px;
+    width: 100%;
+    margin: 0;
+}
+
+.admin-drivers-page .driver-admin-form > label {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    min-width: 0;
+    margin: 0;
+    color: #38536d;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.35;
+}
+
+.admin-drivers-page .driver-admin-form input,
+.admin-drivers-page .driver-admin-form select,
+.admin-drivers-page .driver-admin-form textarea {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 47px;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid #d7e2ed;
+    border-radius: 11px;
+    outline: none;
+    background: #f9fbfe;
+    color: #183c5b;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    box-shadow: inset 0 1px 2px rgba(19, 52, 81, .025);
+    transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+
+.admin-drivers-page .driver-admin-form input::placeholder,
+.admin-drivers-page .driver-admin-form textarea::placeholder {
+    color: #9aaabd;
+    opacity: 1;
+}
+
+.admin-drivers-page .driver-admin-form input:focus,
+.admin-drivers-page .driver-admin-form select:focus,
+.admin-drivers-page .driver-admin-form textarea:focus {
+    border-color: #65a4d9;
+    background: #ffffff;
+    box-shadow: 0 0 0 4px rgba(48, 126, 194, .12);
+}
+
+.admin-drivers-page .driver-admin-form label > small {
+    display: block;
+    margin-top: 1px;
+    color: #8495a8;
+    font-size: 10px;
+    font-weight: 550;
+    line-height: 1.5;
+}
+
+.admin-drivers-page .driver-admin-form > button {
+    justify-self: start;
+    min-height: 46px;
+    margin: 2px 0 0;
+    padding: 11px 19px;
+    border: 0;
+    border-radius: 11px;
+    background: linear-gradient(105deg, #2479c7, #164f82);
+    box-shadow: 0 8px 18px rgba(27, 101, 166, .19);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.admin-drivers-page .driver-admin-form > button:hover {
+    filter: brightness(1.04);
+    transform: translateY(-1px);
+}
+
+.admin-drivers-page .driver-admin-guide {
+    padding: 25px;
+}
+
+.admin-drivers-page .driver-admin-guide h2 {
+    max-width: 330px;
+    margin: 0 0 14px;
+}
+
+.admin-drivers-page .driver-admin-guide ul {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-drivers-page .driver-admin-guide li {
+    position: relative;
+    padding: 0 0 0 25px;
+    color: #5e7489;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.admin-drivers-page .driver-admin-guide li::before {
+    position: absolute;
+    top: 1px;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: #e7f4ed;
+    color: #16834d;
+    content: "✓";
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.admin-drivers-page .driver-admin-note {
+    margin-top: 19px;
+    padding: 13px 14px;
+    border: 1px solid #f1dfb9;
+    border-radius: 12px;
+    background: #fff9ed;
+    color: #8b682c;
+    font-size: 11px;
+    line-height: 1.55;
+}
+
+/* Driver directory table. */
+.admin-drivers-page .driver-directory-card {
+    margin-top: 0;
+    padding: 24px;
+}
+
+.admin-drivers-page .driver-directory-header {
+    align-items: center;
+    margin-bottom: 17px;
+}
+
+.admin-drivers-page .driver-directory-header .btn {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.admin-drivers-page .driver-admin-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid #e1e9f1;
+    border-radius: 14px;
+    background: #ffffff;
+    scrollbar-width: thin;
+}
+
+.admin-drivers-page .driver-admin-table {
+    width: 100%;
+    min-width: 760px;
+    border: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+    color: #284762;
+    font-size: 12px;
+}
+
+.admin-drivers-page .driver-admin-table th {
+    padding: 13px 15px;
+    background: linear-gradient(105deg, #164c7a, #2477bf);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 850;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.admin-drivers-page .driver-admin-table td {
+    padding: 14px 15px;
+    border-bottom: 1px solid #e8eef4;
+    background: #ffffff;
+    color: #3e5a73;
+    vertical-align: middle;
+}
+
+.admin-drivers-page .driver-admin-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.admin-drivers-page .driver-admin-table tbody tr:hover td {
+    background: #f7fbff;
+}
+
+.admin-drivers-page .driver-admin-table .driver-empty {
+    padding: 28px 16px;
+    color: #8293a5;
+    text-align: center;
+}
+
+/* Assignment dialog. */
+.admin-drivers-page .driver-assign-backdrop {
+    display: none;
+    position: fixed;
+    z-index: 5000;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+    background: rgba(7, 25, 43, .58);
+    backdrop-filter: blur(5px);
+}
+
+.admin-drivers-page .driver-assign-backdrop[aria-hidden="false"] {
+    display: flex;
+}
+
+.admin-drivers-page .driver-assign-modal {
+    position: relative;
+    width: min(100%, 560px);
+    max-height: min(82vh, 760px);
+    overflow-y: auto;
+    padding: 27px;
+    border: 1px solid rgba(255, 255, 255, .6);
+    border-radius: 20px;
+    background: #ffffff;
+    box-shadow: 0 28px 80px rgba(1, 17, 32, .28);
+}
+
+.admin-drivers-page .driver-assign-modal h2 {
+    margin: 0 0 7px;
+    color: #173e60;
+    font-size: 22px;
+}
+
+.admin-drivers-page .driver-assign-modal > p {
+    margin: 0 0 17px;
+    color: #75879a;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.admin-drivers-page .driver-modal-close {
+    position: absolute;
+    top: 12px;
+    right: 13px;
+    display: grid;
+    place-items: center;
+    width: 35px;
+    height: 35px;
+    border: 0;
+    border-radius: 10px;
+    background: #f0f5fa;
+    color: #36536d;
+    font-size: 23px;
+    cursor: pointer;
+}
+
+.admin-drivers-page .driver-student-pick-list {
+    display: grid;
+    gap: 8px;
+}
+
+.admin-drivers-page .driver-assign-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+/* Tablet: preserve a proper sidebar; stack page cards before space gets tight. */
+@media (min-width: 861px) and (max-width: 1180px) {
+    .admin-drivers-page .driver-admin-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-drivers-page .driver-admin-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Mobile navigation is already present in the HTML; keep it comfortable. */
+@media (max-width: 860px) {
+    .admin-drivers-page .pro-sidebar {
+        display: none !important;
+    }
+
+    .admin-drivers-page .app-shell {
+        display: block !important;
+        min-height: 100vh;
+    }
+
+    .admin-drivers-page .app-main {
+        width: 100% !important;
+        padding: 84px 15px calc(112px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    .admin-drivers-page .driver-admin-hero {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+        min-height: 0;
+        padding: 23px;
+        border-radius: 19px;
+    }
+
+    .admin-drivers-page .driver-admin-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 11px;
+    }
+
+    .admin-drivers-page .driver-admin-summary > article {
+        min-height: 84px;
+        padding: 13px;
+    }
+
+    .admin-drivers-page .driver-admin-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .admin-drivers-page .driver-admin-card,
+    .admin-drivers-page .driver-directory-card {
+        padding: 19px;
+        border-radius: 17px;
+    }
+}
+
+@media (max-width: 560px) {
+    .admin-drivers-page .driver-admin-summary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-drivers-page .driver-admin-form {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .admin-drivers-page .driver-admin-form > button {
+        width: 100%;
+        justify-self: stretch;
+    }
+
+    .admin-drivers-page .driver-admin-card-heading,
+    .admin-drivers-page .driver-directory-header {
+        align-items: flex-start;
+    }
+
+    .admin-drivers-page .driver-directory-header {
+        flex-direction: column;
+    }
+
+    .admin-drivers-page .driver-directory-header .btn {
+        width: 100%;
+    }
+
+    .admin-drivers-page .driver-assign-modal {
+        padding: 23px 17px;
+        border-radius: 17px;
+    }
+
+    .admin-drivers-page .driver-assign-actions {
+        flex-direction: column-reverse;
+    }
+
+    .admin-drivers-page .driver-assign-actions .btn {
+        width: 100%;
+    }
+}
+
+/* Keep the dark theme readable if the existing theme switch is used. */
+html[data-theme="dark"] .admin-drivers-page {
+    --mg-page: #0b1928;
+    --mg-ink: #e0ebf6;
+}
+
+html[data-theme="dark"] .admin-drivers-page .app-shell {
+    background: #0b1928;
+}
+
+html[data-theme="dark"] .admin-drivers-page :is(
+    .driver-admin-hero,
+    .driver-admin-summary > article,
+    .driver-admin-card,
+    .driver-directory-card,
+    .driver-admin-table-wrap,
+    .driver-admin-table td,
+    .driver-assign-modal
+) {
+    border-color: #294057;
+    background: #13283d;
+    color: #dbe8f4;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .17);
+}
+
+html[data-theme="dark"] .admin-drivers-page :is(
+    .driver-admin-hero h1,
+    .driver-admin-card h2,
+    .driver-directory-header h2,
+    .driver-admin-summary strong,
+    .driver-assign-modal h2
+) {
+    color: #edf5fc;
+}
+
+html[data-theme="dark"] .admin-drivers-page :is(
+    .driver-admin-hero p,
+    .driver-admin-card-heading p,
+    .driver-directory-header p,
+    .driver-admin-summary small,
+    .driver-admin-guide li
+) {
+    color: #a9bdcf;
+}
+
+html[data-theme="dark"] .admin-drivers-page .driver-admin-form :is(input, select, textarea) {
+    border-color: #38536b;
+    background: #0e2032;
+    color: #e5eef7;
+}
+
+html[data-theme="dark"] .admin-drivers-page .driver-admin-form :is(label, input::placeholder, textarea::placeholder) {
+    color: #c5d6e5;
+}
