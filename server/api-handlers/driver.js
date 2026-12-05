@@ -96,7 +96,7 @@ module.exports = async function handler(req, res) {
         return res.status(400).json({ success: false, message: 'Kata laluan baharu mesti berbeza daripada kata laluan semasa.' });
       }
       const passwordMatches = await bcrypt.compare(oldPassword, driver.passwordHash || '');
-      if (!passwordMatches) return res.status(401).json({ success: false, message: 'Kata laluan semasa tidak betul.' });
+      if (!passwordMatches) return res.status(400).json({ success: false, code: 'INVALID_CURRENT_PASSWORD', message: 'Kata laluan semasa tidak betul.' });
       const passwordHash = await bcrypt.hash(newPassword, 12);
       await db.collection('drivers').updateOne({ _id: driver._id }, { $set: { passwordHash, mustChangePassword: false, passwordChangedAt: new Date(), failedLoginAttempts: 0, lockUntil: null, updatedAt: new Date() } });
       await db.collection('auth_sessions').deleteMany({ role: 'driver', userId: driver._id, _id: { $ne: auth.sessionId } });

@@ -41,12 +41,26 @@ function clearSessionCookie(req, res) {
 }
 
 function isSameOrigin(req) {
-  const origin = req.headers?.origin;
-  const host = String(req.headers?.['x-forwarded-host'] || req.headers?.host || '').split(',')[0].trim().toLowerCase();
-  if (!origin || !host) return false;
+  // Vercel may expose both the original Host and a forwarded host. Prefer
+  // neither exclusively: accept only an exact match against one of the
+  // request's host headers so custom domains and deployment aliases work.
+  const source = req.headers?.origin || req.headers?.referer;
+  if (!source || String(source).toLowerCase() === 'null') return false;
+
   try {
-    const parsed = new URL(origin);
-    return parsed.host.toLowerCase() === host && ['http:', 'https:'].includes(parsed.protocol);
+    const parsed = new URL(source);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+
+    const requestHosts = [
+      req.headers?.host,
+      req.headers?.['x-forwarded-host'],
+      req.headers?.['x-original-host']
+    ]
+      .flatMap(value => String(value || '').split(','))
+      .map(value => value.trim().toLowerCase())
+      .filter(Boolean);
+
+    return requestHosts.includes(parsed.host.toLowerCase());
   } catch {
     return false;
   }

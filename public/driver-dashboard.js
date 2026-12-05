@@ -37,7 +37,10 @@
       const error = new Error(payload.message || `Permintaan gagal (${response.status})`);
       error.status = response.status;
       error.payload = payload;
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
+        // Only a genuinely missing/expired session should end the driver session.
+        // A 403 can mean a permission, CSRF, or required-update issue; keep the
+        // driver on this page so the real server message can be shown.
         localStorage.removeItem('vansystem_current_driver');
         localStorage.removeItem('muthaqus_driver_last_activity');
         window.location.replace('driver-login.html?reason=expired');
@@ -348,7 +351,13 @@
     if (!last || Date.now() - last >= INACTIVITY_LIMIT) logoutDriver();
   }, 15000);
   refreshData().catch((error) => {
-    if (error.status === 401 || error.status === 403) window.location.replace('driver-login.html?reason=expired');
-    else showMessage(error.message || 'Tidak dapat memuatkan maklumat pemandu.', 'error');
+    if (error.status === 401) {
+      localStorage.removeItem(DRIVER_SESSION_KEY);
+      localStorage.removeItem(DRIVER_LAST_ACTIVITY);
+      window.location.replace('driver-login.html?reason=expired');
+      return;
+    }
+    // Permission/validation failures are not proof that the login session expired.
+    showMessage(error.message || 'Tidak dapat memuatkan maklumat pemandu.', 'error');
   });
 })();

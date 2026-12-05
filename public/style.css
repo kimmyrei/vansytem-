@@ -27272,3 +27272,50 @@ html[data-theme="dark"] body:has(.main-content) :is(.form-grid input,.form-grid 
 }
 
 /* MUTHAQUS_UI_REFRESH_2026_12 — CSS ONLY */
+
+/* MUTHAQUS SIDEBAR FIX — fixed desktop rail; independent menu scrolling. */
+@media (min-width: 901px) {
+  .app-shell {
+    display: block !important;
+    min-height: 100vh !important;
+    overflow: visible !important;
+  }
+  .app-shell > .pro-sidebar {
+    position: fixed !important;
+    inset: 0 auto 0 0 !important;
+    flex: none !important;
+    width: 276px !important;
+    min-width: 276px !important;
+    max-width: 276px !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    z-index: 1200 !important;
+    box-sizing: border-box !important;
+  }
+  .app-shell > .pro-sidebar .sidebar-menu,
+  .app-shell > .pro-sidebar .sidebar-menu-categorized {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .app-shell > .pro-sidebar .sidebar-bottom {
+    flex: 0 0 auto !important;
+    margin-top: auto !important;
+  }
+  .app-shell > .app-main {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: calc(100% - 276px) !important;
+    min-width: 0 !important;
+    margin: 0 0 0 276px !important;
+  }
+}

@@ -117,3 +117,51 @@ td { padding: 13px; color: #3e5870; }
 }
 
 /* MUTHAQUS_DRIVER_UI_REFRESH_2026_12 */
+
+/* MUTHAQUS DRIVER SIDEBAR FIX — fixed desktop rail, compact sticky mobile nav. */
+@media (min-width: 901px) {
+  .app-shell {
+    display: block !important;
+    min-height: 100vh !important;
+    overflow: visible !important;
+  }
+  .app-shell > .sidebar {
+    position: fixed !important;
+    inset: 0 auto 0 0 !important;
+    width: 270px !important;
+    min-width: 270px !important;
+    max-width: 270px !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    z-index: 1200 !important;
+  }
+  .app-shell > .main-content {
+    box-sizing: border-box !important;
+    width: calc(100% - 270px) !important;
+    min-width: 0 !important;
+    margin: 0 0 0 270px !important;
+  }
+}
+@media (max-width: 900px) {
+  .app-shell > .sidebar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1200 !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .app-shell > .main-content {
+    width: 100% !important;
+    margin: 0 !important;
+  }
+}
