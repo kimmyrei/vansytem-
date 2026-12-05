@@ -1,0 +1,20 @@
+/* MUTHAQUS UI REPAIR v3 — append to driver-dashboard.css and public/driver-dashboard.css. */
+/* Restore the first-login password dialog without changing its JS behaviour. */
+.driver-password-backdrop{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:16px;background:#081d33bd;box-sizing:border-box}
+.driver-password-backdrop.show{display:flex}
+.driver-password-modal{width:min(100%,460px);box-sizing:border-box;max-height:90vh;overflow:auto;padding:26px;border:1px solid #dfe8f1;border-radius:18px;background:#fff;color:#16324c;box-shadow:0 20px 70px #001a3650}
+.driver-password-icon{display:grid;place-items:center;width:45px;height:45px;border-radius:12px;background:#eaf3fc;font-size:23px}
+.driver-password-modal .driver-kicker{font-size:10px;font-weight:800;letter-spacing:.12em;color:#2469ae;margin:17px 0 6px}
+.driver-password-modal h2{font-size:23px;line-height:1.25;color:#16324c;margin:0 0 9px}
+.driver-password-modal>p:not(.driver-kicker){font-size:13px;line-height:1.6;color:#586b80}
+.driver-password-form{display:grid;gap:13px;margin-top:16px}
+.driver-password-form label{display:grid;gap:6px;font-size:12px;font-weight:700;color:#16324c}
+.driver-password-form input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:11px 12px;border:1px solid #cbd9e6;border-radius:9px;background:#fbfdff;color:#16324c;font:inherit}
+.driver-password-form input:focus{outline:2px solid #337dbe55;outline-offset:1px;border-color:#337dbe}
+.driver-password-form small{font-size:11px;color:#586b80;font-weight:500}
+.driver-password-form button{min-height:44px;padding:10px 14px;border:0;border-radius:10px;background:#205f9d;color:white;font-weight:750;cursor:pointer}
+.driver-password-form button:disabled{opacity:.6;cursor:wait}
+.driver-password-message{min-height:16px;margin:0;font-size:12px;color:#a42f3d}
+body.driver-password-required{overflow:hidden}
+.driver-private-docs-note{padding:12px 14px;margin:12px 0 16px;border:1px solid #ebd5a9;border-radius:10px;background:#fff7e6;color:#79520f;font-size:12px;line-height:1.55}
+@media(max-width:520px){.driver-password-modal{padding:20px 17px}}
