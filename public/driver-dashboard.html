@@ -48,7 +48,7 @@
         <form id="profileForm" class="form-grid">
           <label>Nama penuh<input name="fullName" required maxlength="150" autocomplete="name" /></label>
           <label>Nombor telefon<input name="phone" required maxlength="40" autocomplete="tel" /></label>
-          <label>E-mel<input name="email" type="email" maxlength="150" autocomplete="email" /></label>
+          <label>E-mel akaun<input name="email" type="email" maxlength="150" autocomplete="email" readonly aria-readonly="true" /></label>
           <label class="span-2">Alamat<input name="address" required maxlength="500" autocomplete="street-address" /></label>
           <label>Nama kontak kecemasan<input name="emergencyContactName" maxlength="150" /></label>
           <label>Telefon kecemasan<input name="emergencyContactPhone" maxlength="40" /></label>
@@ -58,14 +58,15 @@
       </section>
 
       <section class="section-card" id="documents">
+        <p class="driver-private-docs-note" role="note">Jangan masukkan pautan awam untuk MyKad, lesen atau dokumen pengenalan. Gunakan pautan storan peribadi yang memerlukan kebenaran akses. Penyimpanan fail peribadi belum disediakan dalam sistem ini.</p>
         <div class="section-heading"><div><div class="eyebrow">02 / DOCUMENTS</div><h2>Dokumen pemandu</h2><p>Isi butiran lesen dan pautan dokumen yang telah dimuat naik.</p></div><span class="section-status" id="documentsStatus">Belum lengkap</span></div>
         <form id="documentsForm" class="form-grid">
           <label>Nombor lesen<input name="licenseNumber" required maxlength="80" /></label>
           <label>Kelas lesen<input name="licenseClass" maxlength="40" placeholder="Contoh: D / PSV" /></label>
           <label>Tarikh tamat lesen<input name="licenseExpiry" type="date" required /></label>
-          <label>Pautan fail lesen<input name="licenseFileUrl" type="url" required placeholder="https://..." /></label>
-          <label>Pautan dokumen pengenalan<input name="identityDocumentUrl" type="url" placeholder="https://..." /></label>
-          <label>Pautan dokumen tambahan<input name="otherDocumentUrl" type="url" placeholder="https://..." /></label>
+          <label>Pautan fail lesen (HTTPS, akses terhad)<input name="licenseFileUrl" type="url" required placeholder="https://..." /></label>
+          <label>Pautan dokumen pengenalan (akses terhad sahaja)<input name="identityDocumentUrl" type="url" placeholder="https://..." /></label>
+          <label>Pautan dokumen tambahan (akses terhad sahaja)<input name="otherDocumentUrl" type="url" placeholder="https://..." /></label>
           <div class="form-hint span-2">Nota: Ruangan pautan ini menggunakan pautan daripada sistem muat naik fail sedia ada. Jangan masukkan dokumen sulit ke pautan awam.</div>
           <div class="form-actions span-2"><button class="button primary" type="submit">Simpan dokumen</button></div>
         </form>
@@ -79,8 +80,8 @@
           <label>Kapasiti tempat duduk<input name="capacity" type="number" min="1" max="100" required /></label>
           <label>Tarikh tamat road tax<input name="roadTaxExpiry" type="date" required /></label>
           <label>Tarikh tamat insurans<input name="insuranceExpiry" type="date" required /></label>
-          <label>Pautan dokumen road tax<input name="roadTaxFileUrl" type="url" placeholder="https://..." /></label>
-          <label class="span-2">Pautan dokumen insurans<input name="insuranceFileUrl" type="url" placeholder="https://..." /></label>
+          <label>Pautan dokumen road tax (akses terhad)<input name="roadTaxFileUrl" type="url" placeholder="https://..." /></label>
+          <label class="span-2">Pautan dokumen insurans (akses terhad)<input name="insuranceFileUrl" type="url" placeholder="https://..." /></label>
           <div class="form-actions span-2"><button class="button primary" type="submit">Simpan maklumat van</button></div>
         </form>
       </section>
@@ -133,5 +134,22 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="driver-password-backdrop" id="driverPasswordModal" aria-hidden="true">
+  <section class="driver-password-modal" role="dialog" aria-modal="true" aria-labelledby="driverPasswordTitle">
+    <span class="driver-password-icon">🔐</span>
+    <p class="driver-kicker">SECURITY SETUP</p>
+    <h2 id="driverPasswordTitle">Tukar kata laluan sementara</h2>
+    <p>Untuk keselamatan akaun, anda perlu menetapkan kata laluan sendiri sebelum menggunakan Driver Dashboard.</p>
+    <form id="driverPasswordForm" class="driver-password-form">
+      <label>Kata laluan sementara<input name="oldPassword" type="password" required autocomplete="current-password" maxlength="128"></label>
+      <label>Kata laluan baharu<input name="newPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"><small>Minimum 12 aksara.</small></label>
+      <label>Sahkan kata laluan baharu<input name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+      <p id="driverPasswordMessage" class="driver-password-message" role="alert" aria-live="polite"></p>
+      <button type="submit">Simpan kata laluan baharu</button>
+    </form>
+  </section>
+</div>
+
 </body>
 </html>

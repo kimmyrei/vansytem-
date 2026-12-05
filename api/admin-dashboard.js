@@ -1,9 +1,9 @@
-const operations = require("../lib/operations");
-const security = require("../lib/security");
 const { ObjectId } = require("mongodb");
 const bcrypt = require("bcryptjs");
 const webpush = require("web-push");
 const { connectToDatabase } = require("./_db");
+const { createSession, requireAdmin, requireParent, requireSameOrigin } = require("./_auth");
+const DUMMY_ADMIN_PASSWORD_HASH = bcrypt.hashSync("muthaqus-admin-dummy-password-never-use", 12);
 
 function cleanDate(value) {
   if (!value) return "";
@@ -85,8 +85,8 @@ function defaultRules() {
 }
 
 async function getDashboard(db, res) {
-  const parents = await db.collection("parents").find({archivedAt:{$exists:false}}).toArray();
-  const students = await db.collection("students").find({archivedAt:{$exists:false}}).toArray();
+  const parents = await db.collection("parents").find({}).toArray();
+  const students = await db.collection("students").find({}).toArray();
   const payments = await db.collection("payments").find({}).sort({ createdAt: -1 }).limit(5).toArray();
 
   const paidPayments = await db.collection("payments").find({ status: "Paid" }).toArray();
@@ -98,7 +98,7 @@ async function getDashboard(db, res) {
     morningCount: students.filter(student => student.session === "Morning").length,
     afternoonCount: students.filter(student => student.session === "Afternoon").length,
     pendingPayments: pendingPayments.length,
-    totalPaidMonth: paidPayments.filter(p => security.monthKey(p.month) === security.malaysiaMonth()).reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
+    totalPaidMonth: paidPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
   };
 
   const recentPayments = payments.map(payment => ({
@@ -384,29 +384,32 @@ async function resetRules(db, res) {
 
 async function ensureDefaultAdmin(db) {
   const totalAdmins = await db.collection("admins").countDocuments();
+  if (totalAdmins > 0) return true;
 
-  if (totalAdmins > 0) {
-    return;
-  }
+  const username = String(process.env.ADMIN_BOOTSTRAP_USERNAME || "").trim().toLowerCase();
+  const password = String(process.env.ADMIN_BOOTSTRAP_PASSWORD || "");
+  if (!username || password.length < 12 || Buffer.byteLength(password, "utf8") > 72) return false;
 
-  const initialPassword = process.env.INITIAL_ADMIN_PASSWORD;
-  if (!initialPassword || initialPassword.length < 12) return;
-  const passwordHash = await bcrypt.hash(initialPassword, 12);
-
-  await db.collection("admins").insertOne({
-    username: "admin",
-    name: "Main Admin",
-    passwordHash,
-    role: "superadmin",
-    status: "Active",
-    createdAt: new Date(),
-    updatedAt: new Date()
-  });
+  const passwordHash = await bcrypt.hash(password, 12);
+  await db.collection("admins").updateOne(
+    { username },
+    { $setOnInsert: {
+      username,
+      name: "Main Admin",
+      passwordHash,
+      role: "superadmin",
+      status: "Active",
+      createdAt: new Date(),
+      updatedAt: new Date()
+    } },
+    { upsert: true }
+  );
+  return true;
 }
 
 async function adminLogin(db, data, res, req) {
-  await ensureDefaultAdmin(db);
-
+  if (!requireSameOrigin(req, res)) return;
+  const hasAdmin = await ensureDefaultAdmin(db);
   const username = String(data.username || "").trim().toLowerCase();
   const password = data.password || "";
 
@@ -419,13 +422,20 @@ async function adminLogin(db, data, res, req) {
 
   const admin = await db.collection("admins").findOne({ username });
 
-  if (!admin || admin.archivedAt || (admin.status || "Active") !== "Active") {
+  if (!hasAdmin && !admin) {
+    return res.status(503).json({
+      success: false,
+      message: "Akaun admin belum disediakan. Tetapkan ADMIN_BOOTSTRAP_USERNAME dan ADMIN_BOOTSTRAP_PASSWORD (minimum 12 aksara) di Vercel, kemudian deploy semula."
+    });
+  }
+
+  if (!admin) {
+    await bcrypt.compare(password, DUMMY_ADMIN_PASSWORD_HASH);
     return res.status(401).json({
       success: false,
       message: "Invalid admin username or password."
     });
   }
-
   const now = new Date();
   const lockUntil = admin.lockUntil ? new Date(admin.lockUntil) : null;
 
@@ -520,6 +530,10 @@ async function adminLogin(db, data, res, req) {
     });
   }
 
+  if (["Inactive", "Disabled", "Rejected", "Suspended"].includes(String(admin.status || "").trim())) {
+    return res.status(401).json({ success: false, message: "Invalid admin username or password." });
+  }
+
   const previousLastLoginAt = admin.lastLoginAt || null;
 
   await db.collection("admins").updateOne(
@@ -534,6 +548,8 @@ async function adminLogin(db, data, res, req) {
     }
   );
 
+  await createSession(db, req, res, admin, "admin");
+
   await recordAdminActivity(db, {
     adminUsername: admin.username,
     adminName: admin.name || "Admin",
@@ -543,7 +559,6 @@ async function adminLogin(db, data, res, req) {
     details: "A secure admin session was started."
   }, req);
 
-  await security.startSession(db,req,res,"admin",admin);
   return res.status(200).json({
     success: true,
     message: "Admin login successful.",
@@ -560,9 +575,7 @@ async function adminLogin(db, data, res, req) {
 }
 
 async function changeAdminPassword(db, data, res, req) {
-  await ensureDefaultAdmin(db);
-
-  const username = String(data.username || "admin").trim().toLowerCase();
+  const username = String(req.auth?.user?.username || "").trim().toLowerCase();
   const oldPassword = data.oldPassword || "";
   const newPassword = data.newPassword || "";
 
@@ -573,10 +586,10 @@ async function changeAdminPassword(db, data, res, req) {
     });
   }
 
-  if (newPassword.length < 6) {
+  if (newPassword.length < 12 || newPassword.length > 128 || Buffer.byteLength(newPassword, "utf8") > 72) {
     return res.status(400).json({
       success: false,
-      message: "New password must be at least 6 characters."
+      message: "Kata laluan baharu mesti sekurang-kurangnya 12 aksara dan maksimum 72 bait UTF-8."
     });
   }
 
@@ -601,7 +614,7 @@ async function changeAdminPassword(db, data, res, req) {
     });
   }
 
-  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const passwordHash = await bcrypt.hash(newPassword, 12);
 
   await db.collection("admins").updateOne(
     { _id: admin._id },
@@ -614,6 +627,9 @@ async function changeAdminPassword(db, data, res, req) {
       }
     }
   );
+  if (req.auth?.sessionId) {
+    await db.collection("auth_sessions").deleteMany({ role: "admin", userId: admin._id, _id: { $ne: req.auth.sessionId } });
+  }
 
   await recordAdminActivity(db, {
     adminUsername: admin.username,
@@ -638,15 +654,13 @@ async function getSystemBackup(db, req, res) {
     paymentsRaw,
     announcementsRaw,
     rulesRaw,
-    adminsRaw,
     activityRaw
   ] = await Promise.all([
-    db.collection("parents").find({}).sort({ createdAt: -1 }).toArray(),
+    db.collection("parents").find({}, { projection: { passwordHash: 0, resetToken: 0, resetCode: 0 } }).sort({ createdAt: -1 }).toArray(),
     db.collection("students").find({}).sort({ createdAt: -1 }).toArray(),
     db.collection("payments").find({}).sort({ createdAt: -1 }).toArray(),
     db.collection("announcements").find({}).sort({ createdAt: -1 }).toArray(),
     db.collection("rules").find({}).sort({ order: 1, createdAt: 1 }).toArray(),
-    db.collection("admins").find({}).sort({ createdAt: -1 }).toArray(),
     db.collection("admin_activity_logs").find({}).sort({ createdAt: -1 }).limit(500).toArray()
   ]);
 
@@ -675,7 +689,6 @@ async function getSystemBackup(db, req, res) {
 
   const announcements = announcementsRaw.map(sanitizeId);
   const rules = rulesRaw.map(sanitizeId);
-  const admins = adminsRaw.map(sanitizeId);
   const adminActivityLogs = activityRaw.map(sanitizeId);
 
   const backup = {
@@ -683,7 +696,7 @@ async function getSystemBackup(db, req, res) {
     backupVersion: 2,
     exportedAt: new Date().toISOString(),
     securityNote:
-      "This recovery file contains protected account credentials and private operational records. Keep it private.",
+      "This export excludes password hashes, session tokens and administrator credentials. Keep personal and operational records private.",
     receiptNote:
       "Large receipt images are excluded. Existing matching receipt images are preserved during restore.",
     excludedReceiptImages,
@@ -693,7 +706,6 @@ async function getSystemBackup(db, req, res) {
       payments: payments.length,
       announcements: announcements.length,
       rules: rules.length,
-      admins: admins.length,
       adminActivityLogs: adminActivityLogs.length
     },
     parents,
@@ -701,13 +713,11 @@ async function getSystemBackup(db, req, res) {
     payments,
     announcements,
     rules,
-    admins,
-    adminActivityLogs,
-    transportOperations: (await db.collection("transport_operations").find({}).toArray()).map(sanitizeId)
+    adminActivityLogs
   };
 
-  const username = String(req.query.username || "admin").trim().toLowerCase();
-  const admin = await db.collection("admins").findOne({ username });
+  const admin = req.auth?.user;
+  const username = String(admin?.username || "").trim().toLowerCase();
 
   await recordAdminActivity(db, {
     adminUsername: username,
@@ -751,9 +761,11 @@ function getClientIp(req) {
 
 async function recordAdminActivity(db, entry, req) {
   try {
+    const authenticatedAdmin = req?.auth?.user;
     await db.collection("admin_activity_logs").insertOne({
-      adminUsername: safeActivityText(entry.adminUsername || "admin", 80),
-      adminName: safeActivityText(entry.adminName || "Admin", 120),
+      // Once an authenticated session exists, always use its identity instead of client-supplied fields.
+      adminUsername: safeActivityText(authenticatedAdmin?.username || entry.adminUsername || "admin", 80),
+      adminName: safeActivityText(authenticatedAdmin?.name || entry.adminName || "Admin", 120),
       category: safeActivityText(entry.category || "System", 60),
       action: safeActivityText(entry.action || "Admin action", 160),
       target: safeActivityText(entry.target || "", 180),
@@ -830,10 +842,8 @@ async function getAdminActivityLog(db, req, res) {
 }
 
 async function getAdminSecurity(db, req, res) {
-  await ensureDefaultAdmin(db);
-
-  const username = String(req.query.username || "admin").trim().toLowerCase();
-  const admin = await db.collection("admins").findOne({ username });
+  const admin = req.auth?.user;
+  const username = String(admin?.username || "").trim().toLowerCase();
 
   if (!admin) {
     return res.status(404).json({
@@ -870,8 +880,8 @@ async function getAdminSecurity(db, req, res) {
 
 async function recordActivityRequest(db, data, req, res) {
   await recordAdminActivity(db, {
-    adminUsername: data.adminUsername || "admin",
-    adminName: data.adminName || "Admin",
+    adminUsername: req.auth?.user?.username || "admin",
+    adminName: req.auth?.user?.name || "Admin",
     category: data.category || "System",
     action:
       data.actionName ||
@@ -1073,8 +1083,7 @@ async function restoreSystemBackup(db, data, req, res) {
     });
   }
 
-  if (data.mode === "replace") return res.status(400).json({success:false,message:"Replace restore is disabled to protect existing records. Use merge restore after making a database backup."});
-  const mode = "merge";
+  const mode = data.mode === "replace" ? "replace" : "merge";
   const warnings = [];
   const recoveryMaps = await getExistingRecoveryMaps(db);
 
@@ -1084,7 +1093,8 @@ async function restoreSystemBackup(db, data, req, res) {
     payments: backup.payments || [],
     announcements: backup.announcements || [],
     rules: backup.rules || [],
-    transport_operations: Array.isArray(backup.transportOperations) ? backup.transportOperations : []
+    admins: [],
+    admin_activity_logs: backup.adminActivityLogs || []
   };
 
   const prepared = {};
@@ -1097,7 +1107,7 @@ async function restoreSystemBackup(db, data, req, res) {
 
   const restoreOrder = [
     "parents", "students", "payments", "announcements",
-    "rules", ...(Array.isArray(backup.transportOperations) ? ["transport_operations"] : [])
+    "rules", "admin_activity_logs"
   ];
 
   const counts = {};
@@ -1126,7 +1136,7 @@ async function restoreSystemBackup(db, data, req, res) {
     counts[collectionName] = result.processed;
   }
 
-  await ensureDefaultAdmin(db);
+  // Admin credentials are never restored from a backup. Existing admins remain untouched.
 
   await recordAdminActivity(db, {
     adminUsername: data.adminUsername || "admin",
@@ -1597,6 +1607,7 @@ async function getMuthaqusPushSummary(
 async function saveMuthaqusPushSubscription(
   db,
   data,
+  req,
   res
 ) {
   const subscription =
@@ -1616,23 +1627,10 @@ async function saveMuthaqusPushSubscription(
     });
   }
 
-  const parentId =
-    cleanPushText(
-      data.parentId,
-      120
-    );
-
-  const parentEmail =
-    cleanPushText(
-      data.parentEmail,
-      160
-    ).toLowerCase();
-
-  const parentName =
-    cleanPushText(
-      data.parentName,
-      160
-    );
+  const parent = req.auth?.user;
+  const parentId = parent?._id?.toString() || "";
+  const parentEmail = String(parent?.email || "").toLowerCase();
+  const parentName = String(parent?.name || "");
 
   await db
     .collection("push_subscriptions")
@@ -1675,6 +1673,7 @@ async function saveMuthaqusPushSubscription(
 async function deleteMuthaqusPushSubscription(
   db,
   data,
+  req,
   res
 ) {
   const endpoint =
@@ -1694,7 +1693,7 @@ async function deleteMuthaqusPushSubscription(
   await db
     .collection("push_subscriptions")
     .updateOne(
-      { endpoint, parentId: data.parentId },
+      { endpoint, parentId: req.auth?.user?._id?.toString() || "" },
       {
         $set: {
           enabled: false,
@@ -1818,159 +1817,59 @@ async function sendMuthaqusManualPush(
 
 
 module.exports = async function handler(req, res) {
-  security.noCache(res);
-  if (!security.safeOrigin(req,res)) return;
   try {
     const { db } = await connectToDatabase();
 
     if (req.method === "GET") {
-      const action = (req.query.action || "").trim();
+      const action = String(req.query.action || "").trim();
+      if (action === "vapid-public-key") return getMuthaqusVapidPublicKey(res);
 
-      if (action === "vapid-public-key") {
-        return getMuthaqusVapidPublicKey(res);
-      }
+      const auth = await requireAdmin(db, req, res);
+      if (!auth) return;
 
-      if (action === "rules") return getRules(db,res);
-      const admin = await security.requireAccount(db,req,res,"admin");
-      if (!admin) return;
-      req.query.username = admin.username;
-      if (action === "operations") return operations.list(db,res);
-      if (action === "push-summary") {
-        return getMuthaqusPushSummary(db, res);
-      }
-
-      if (action === "announcements") {
-        return getAnnouncements(db, res);
-      }
-
-      if (action === "rules") {
-        return getRules(db, res);
-      }
-
-      if (action === "backup") return res.status(405).json({success:false,message:"Backup requires password confirmation using POST."});
-
-      if (action === "activity-log") {
-        return getAdminActivityLog(db, req, res);
-      }
-
-      if (action === "admin-security") {
-        return getAdminSecurity(db, req, res);
-      }
-
-      if (action === "van-expenses") {
-        return getVanExpenses(db, res);
-      }
-
+      if (action === "push-summary") return getMuthaqusPushSummary(db, res);
+      if (action === "announcements") return getAnnouncements(db, res);
+      if (action === "rules") return getRules(db, res);
+      if (action === "backup") return getSystemBackup(db, req, res);
+      if (action === "activity-log") return getAdminActivityLog(db, req, res);
+      if (action === "admin-security") return getAdminSecurity(db, req, res);
+      if (action === "van-expenses") return getVanExpenses(db, res);
       return getDashboard(db, res);
     }
 
     if (req.method === "POST") {
       const data = req.body || {};
-      const action = (data.action || "").trim();
+      const action = String(data.action || "").trim();
+      if (action === "admin-login") return adminLogin(db, data, res, req);
 
-      if (action === "admin-login") {
-        return adminLogin(db, data, res, req);
-      }
-
-      if (action === "logout") return security.endSession(db,req,res,"admin");
       if (["save-push-subscription", "delete-push-subscription"].includes(action)) {
-        const parent = await security.requireAccount(db,req,res,"parent");
-        if (!parent) return;
-        data.parentId = parent._id.toString(); data.parentEmail = parent.email; data.parentName = parent.name;
-        if (action === "save-push-subscription") return saveMuthaqusPushSubscription(db,data,res);
-        return deleteMuthaqusPushSubscription(db,data,res);
-      }
-      const admin = await security.requireAccount(db,req,res,"admin");
-      if (!admin) return;
-      data.username = data.adminUsername = admin.username; data.adminName = admin.name || "Admin";
-      if (action === "save-operation") return operations.save(db,data,res,admin);
-      if (action === "archive-operation") return operations.archive(db,data,res);
-      if (["backup", "restore-backup"].includes(action)) {
-        if (admin.role !== "superadmin" || !await bcrypt.compare(String(data.adminPassword||""),admin.passwordHash)) return res.status(403).json({success:false,message:"Superadmin password confirmation required."});
-        if (action === "backup") { req.query = {username:admin.username}; return getSystemBackup(db,req,res); }
-      }
-      if (action === "change-admin-password") {
-        return changeAdminPassword(db, data, res, req);
+        const auth = await requireParent(db, req, res);
+        if (!auth) return;
+        if (action === "save-push-subscription") return saveMuthaqusPushSubscription(db, data, req, res);
+        return deleteMuthaqusPushSubscription(db, data, req, res);
       }
 
-      if (action === "save-push-subscription") {
-        return saveMuthaqusPushSubscription(db, data, res);
-      }
+      const auth = await requireAdmin(db, req, res);
+      if (!auth) return;
 
-      if (action === "delete-push-subscription") {
-        return deleteMuthaqusPushSubscription(db, data, res);
-      }
-
-      if (action === "send-push-notification") {
-        return sendMuthaqusManualPush(db, data, req, res);
-      }
-
-      if (action === "post-announcement") {
-        return postAnnouncement(db, data, res);
-      }
-
-      if (action === "update-announcement-status") {
-        return updateAnnouncementStatus(db, data, res);
-      }
-
-      if (action === "delete-announcement") {
-        return deleteAnnouncement(db, data, res);
-      }
-
-      if (action === "save-rule") {
-        return saveRule(db, data, res);
-      }
-
-      if (action === "delete-rule") {
-        return deleteRule(db, data, res);
-      }
-
-      if (action === "reset-rules") {
-        return resetRules(db, res);
-      }
-
-      if (action === "record-activity") {
-        return recordActivityRequest(db, data, req, res);
-      }
-
-      if (action === "restore-backup") {
-        return restoreSystemBackup(db, data, req, res);
-      }
-
-      if (action === "save-van-expense") {
-        return saveVanExpense(db, data, req, res);
-      }
-
-      if (action === "delete-van-expense") {
-        return deleteVanExpense(db, data, req, res);
-      }
-
-      return res.status(400).json({
-        success: false,
-        message: "Invalid admin dashboard action."
-      });
+      if (action === "change-admin-password") return changeAdminPassword(db, data, res, req);
+      if (action === "send-push-notification") return sendMuthaqusManualPush(db, data, req, res);
+      if (action === "post-announcement") return postAnnouncement(db, data, res);
+      if (action === "update-announcement-status") return updateAnnouncementStatus(db, data, res);
+      if (action === "delete-announcement") return deleteAnnouncement(db, data, res);
+      if (action === "save-rule") return saveRule(db, data, res);
+      if (action === "delete-rule") return deleteRule(db, data, res);
+      if (action === "reset-rules") return resetRules(db, res);
+      if (action === "record-activity") return recordActivityRequest(db, data, req, res);
+      if (action === "restore-backup") return restoreSystemBackup(db, data, req, res);
+      if (action === "save-van-expense") return saveVanExpense(db, data, req, res);
+      if (action === "delete-van-expense") return deleteVanExpense(db, data, req, res);
+      return res.status(400).json({ success: false, message: "Invalid admin dashboard action." });
     }
 
-    return res.status(405).json({
-      success: false,
-      message: "Method not allowed. Use GET or POST only."
-    });
+    return res.status(405).json({ success: false, message: "Method not allowed. Use GET or POST only." });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Admin dashboard request failed."
-    });
+    console.error("Admin dashboard API error:", error.message);
+    return res.status(500).json({ success: false, message: "Admin dashboard request failed. Please try again." });
   }
 };
-
-// MUTAHUS_STEP15_ADMIN_LOGIN_MONGODB
-
-// MUTAHUS_STEP21_ADMIN_BACKUP_DOWNLOAD
-
-// MUTHAQUS_STEP61_REBRAND_RULE_CLEANUP
-
-// MUTHAQUS_STEP84_86_89_SECURITY_REPORT_BACKUP_RESTORE
-
-// MUTHAQUS_STEP93_94_95_DUPLICATE_MAINTENANCE_ANALYTICS
-
-// MUTHAQUS_STEP109_110_UPDATE_PUSH_NOTIFICATIONS

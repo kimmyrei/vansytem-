@@ -188,13 +188,7 @@
         </div>
     </div>
 
-    <nav class="sidebar-menu">
-        <a class="" href="parent-dashboard.html"><span>🏠</span> Dashboard</a>
-        <a class="" href="parent-profile.html"><span>👤</span> My Profile</a>
-        <a class="" href="add-student.html"><span>🎒</span> Register Child</a>
-        <a class="active" href="upload-payment.html"><span>💳</span> Payment Proof</a>
-        <a href="parent-rules.html"><span>📘</span> Rules</a>
-    </nav>
+    <nav class="sidebar-menu sidebar-menu-categorized" aria-label="Parent navigation"><div class="sidebar-nav-group"><span class="sidebar-nav-label">OVERVIEW</span><a href="parent-dashboard.html"><span aria-hidden="true">🏠</span><span class="sidebar-nav-text">Dashboard</span></a></div><div class="sidebar-nav-group"><span class="sidebar-nav-label">FAMILY</span><a href="parent-profile.html"><span aria-hidden="true">👤</span><span class="sidebar-nav-text">My Profile</span></a><a href="add-student.html"><span aria-hidden="true">🎒</span><span class="sidebar-nav-text">Register Child</span></a></div><div class="sidebar-nav-group"><span class="sidebar-nav-label">PAYMENTS</span><a href="upload-payment.html" class="active" aria-current="page"><span aria-hidden="true">💳</span><span class="sidebar-nav-text">Payment Proof</span></a></div><div class="sidebar-nav-group"><span class="sidebar-nav-label">INFORMATION</span><a href="parent-rules.html"><span aria-hidden="true">📘</span><span class="sidebar-nav-text">Service Rules</span></a></div></nav>
 
     <div class="sidebar-bottom">
         <div class="mini-help">
@@ -218,28 +212,7 @@
         </div>
     </div>
 
-    <nav class="mobile-bottom-nav">
-        <a href="parent-dashboard.html" class="">
-            <span>🏠</span>
-            <small>Home</small>
-        </a>
-        <a href="parent-profile.html" class="">
-            <span>👤</span>
-            <small>Profile</small>
-        </a>
-        <a href="add-student.html" class="">
-            <span>🎒</span>
-            <small>Child</small>
-        </a>
-        <a href="upload-payment.html" class="active">
-            <span>💳</span>
-            <small>Pay</small>
-        </a>
-        <a href="parent-rules.html" class="">
-            <span>📘</span>
-            <small>Rules</small>
-        </a>
-    </nav>
+    <nav class="mobile-bottom-nav parent-mobile-bottom" aria-label="Parent quick navigation"><a href="parent-dashboard.html"><span aria-hidden="true">🏠</span><small>Home</small></a><a href="parent-profile.html"><span aria-hidden="true">👤</span><small>Profile</small></a><a href="add-student.html"><span aria-hidden="true">🎒</span><small>Child</small></a><a href="upload-payment.html" class="active" aria-current="page"><span aria-hidden="true">💳</span><small>Pay</small></a><a href="parent-rules.html"><span aria-hidden="true">📘</span><small>Rules</small></a></nav>
 
 
         <div class="page-hero-bar">
@@ -308,7 +281,7 @@
 
                     <label>Upload Receipt</label>
                     <div class="upload-box-pro">
-                        <input type="file" id="receiptFile" accept="image/*,.pdf" required>
+                        <input type="file" id="receiptFile" accept="image/jpeg,image/png,image/webp,application/pdf" required>
                         <p>Accepted: image or PDF receipt file. One receipt will be used for all children.</p>
                     </div>
 

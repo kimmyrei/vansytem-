@@ -1,5 +1,5 @@
-const security = require("../lib/security");
 const { connectToDatabase } = require("./_db");
+const { requireAdmin } = require("./_auth");
 
 function cleanDate(value) {
   if (!value) return "";
@@ -11,8 +11,6 @@ function cleanDate(value) {
 }
 
 module.exports = async function handler(req, res) {
-  security.noCache(res);
-  if (!security.safeOrigin(req,res)) return;
   if (req.method !== "GET") {
     return res.status(405).json({
       success: false,
@@ -22,11 +20,12 @@ module.exports = async function handler(req, res) {
 
   try {
     const { db } = await connectToDatabase();
-    if (!await security.requireAccount(db,req,res,"admin")) return;
+    const auth = await requireAdmin(db, req, res);
+    if (!auth) return;
 
     const studentsRaw = await db
       .collection("students")
-      .find({archivedAt:{$exists:false}})
+      .find({})
       .sort({ createdAt: -1 })
       .toArray();
 
@@ -75,7 +74,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Failed to load admin students."
+      message: "Failed to load admin students.",
     });
   }
 };

@@ -24927,3 +24927,175 @@ body:has(
 
 /* MUTHAQUS_ADMIN_PAYMENT_MOBILE_SYSTEMATIC */
 
+
+
+/* =========================================================
+   MUTHAQUS GLOBAL — SHARED CATEGORISED SIDEBAR SYSTEM
+   Applied consistently to all Admin and Parent portal pages.
+   ========================================================= */
+.pro-sidebar {
+    width: 286px;
+    flex: 0 0 286px;
+    padding: 22px 18px 18px;
+    overflow: hidden;
+    min-height: 100vh;
+}
+.sidebar-brand { gap: 12px; padding: 2px 4px 19px; margin-bottom: 18px; }
+.sidebar-brand strong { font-size: 15px; line-height: 1.25; letter-spacing: .15px; }
+.sidebar-brand small { display: block; margin-top: 3px; font-size: 11px; }
+.sidebar-menu-categorized {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 15px;
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 2px 3px 12px 0;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(191,219,254,.35) transparent;
+}
+.sidebar-nav-group { display: grid; gap: 4px; min-width: 0; }
+.sidebar-nav-label {
+    display: block;
+    padding: 0 12px 5px;
+    color: rgba(191,219,254,.64);
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 1.3px;
+    line-height: 1.4;
+}
+.sidebar-menu-categorized a {
+    min-width: 0;
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 12px;
+    gap: 11px;
+    border: 1px solid transparent;
+    border-radius: 13px;
+    color: rgba(255,255,255,.88);
+    background: transparent;
+    font-size: 12.5px;
+    font-weight: 750;
+    line-height: 1.25;
+    transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.sidebar-menu-categorized a > span:first-child {
+    flex: 0 0 24px;
+    width: 24px;
+    min-width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: rgba(255,255,255,.095);
+    font-size: 15px;
+}
+.sidebar-menu-categorized a .sidebar-nav-text { min-width: 0; overflow-wrap: anywhere; }
+.sidebar-menu-categorized a:hover {
+    background: rgba(255,255,255,.095);
+    border-color: rgba(255,255,255,.08);
+    transform: translateX(2px);
+}
+.sidebar-menu-categorized a.active,
+.sidebar-menu-categorized a[aria-current="page"] {
+    color: #fff;
+    background: linear-gradient(100deg, rgba(66,139,206,.36), rgba(255,255,255,.105));
+    border-color: rgba(191,219,254,.22);
+    box-shadow: inset 3px 0 0 #dbeafe, 0 8px 18px rgba(0,0,0,.08);
+}
+.sidebar-menu-categorized a.active > span:first-child,
+.sidebar-menu-categorized a[aria-current="page"] > span:first-child {
+    color: #fff;
+    background: rgba(255,255,255,.16);
+}
+.admin-side .mini-help,
+.parent-side .mini-help { padding: 14px 15px; border-radius: 16px; }
+.sidebar-bottom { padding-top: 12px; }
+.sidebar-bottom .logout-btn { min-height: 43px; border-radius: 13px; }
+
+@media (min-width: 901px) and (max-width: 1250px) {
+    .app-shell { display: block; }
+    .pro-sidebar { width: 100%; min-height: 0; position: relative; border-radius: 0 0 22px 22px; }
+    .sidebar-menu-categorized { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 10px 14px; overflow: visible; }
+    .sidebar-bottom { margin-top: 10px; }
+    .sidebar-bottom .mini-help { display: none; }
+}
+@media (max-width: 900px) {
+    .pro-sidebar { display: none !important; }
+    .mobile-bottom-nav { z-index: 3100; }
+    .mobile-bottom-nav a { flex: 1 1 0; min-width: 0; }
+    .admin-mobile-bottom a { width: auto !important; height: auto !important; min-width: 0 !important; border-radius: 15px !important; }
+}
+@media (max-width: 380px) {
+    .mobile-bottom-nav a { padding: 7px 4px; }
+    .mobile-bottom-nav a small { font-size: 9px; }
+}
+
+/* Driver Management workspace */
+.admin-drivers-page .app-main { min-width: 0; }
+.driver-admin-hero { align-items: center; }
+.driver-admin-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:20px 0; }
+.driver-admin-summary article { display:flex; align-items:center; gap:13px; min-width:0; padding:17px; border:1px solid #dce7f4; border-radius:18px; background:linear-gradient(145deg,#fff,#f7fbff); box-shadow:0 8px 24px rgba(15,60,104,.055); }
+.driver-admin-summary article>span { display:grid; place-items:center; width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:#eaf3ff;font-size:20px; }
+.driver-admin-summary small { display:block;color:#718096;font-size:11px;font-weight:700; }
+.driver-admin-summary strong { display:block;margin-top:4px;color:#143f73;font-size:23px; }
+.driver-admin-layout { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr); gap:16px; margin:16px 0; }
+.driver-admin-card { min-width:0; padding:22px; background:#fff;border:1px solid #dce7f4;border-radius:20px;box-shadow:0 10px 30px rgba(15,60,104,.055); }
+.driver-admin-card-heading,.driver-directory-header { display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px; }
+.driver-admin-card-heading h2,.driver-directory-header h2,.driver-admin-guide h2 { margin:5px 0 6px;color:#143f73;font-size:21px;letter-spacing:-.4px; }
+.driver-admin-card-heading p,.driver-directory-header p { margin:0;color:#718096;font-size:12px;line-height:1.6; }
+.driver-admin-card-heading>span { width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#eaf3ff;color:#1d6fd1;font-size:24px;font-weight:800; }
+.driver-admin-kicker { display:block;color:#3373b9;font-size:9px;font-weight:900;letter-spacing:1.3px; }
+.driver-admin-form { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px; }
+.driver-admin-form label { display:flex;flex-direction:column;gap:6px;color:#44546a;font-size:11px;font-weight:800; }
+.driver-admin-form input { width:100%;min-width:0;min-height:44px;padding:11px 12px;border:1px solid #dce5f0;border-radius:11px;background:#fbfdff;color:#183b5d;font:inherit;font-weight:500;outline:none; }
+.driver-admin-form input:focus { border-color:#4e91d9;box-shadow:0 0 0 3px rgba(53,125,196,.12); }
+.driver-admin-form label small { color:#8291a5;font-size:10px;line-height:1.4;font-weight:500; }
+.driver-admin-form button { grid-column:1/-1;justify-self:start;margin-top:3px; }
+.driver-admin-guide { background:linear-gradient(145deg,#f9fcff,#eef6ff); }
+.driver-admin-guide ul { display:grid;gap:11px;margin:16px 0;padding-left:20px;color:#50647b;font-size:12px;line-height:1.6; }
+.driver-admin-note { padding:12px 13px;border:1px solid #d9e8f6;border-radius:12px;background:#fff;color:#60758b;font-size:11px;line-height:1.6; }
+.driver-directory-card { margin:16px 0 28px; }
+.driver-directory-header { align-items:center; }
+.driver-admin-table-wrap { overflow-x:auto; }
+.driver-admin-table { width:100%;border-collapse:collapse;min-width:820px; }
+.driver-admin-table th { padding:12px 11px;background:#f2f7fd;color:#647992;text-align:left;font-size:9px;letter-spacing:.8px;text-transform:uppercase; }
+.driver-admin-table td { padding:13px 11px;border-bottom:1px solid #edf2f7;color:#354b63;font-size:11px;vertical-align:middle; }
+.driver-table-name { display:block;color:#143f73;font-size:12px;font-weight:900; }
+.driver-table-sub { display:block;margin-top:3px;color:#8291a5;font-size:10px; }
+.driver-status-pill { display:inline-flex;padding:5px 9px;border-radius:30px;background:#e9f7ef;color:#18734f;font-size:9px;font-weight:900;white-space:nowrap; }
+.driver-status-pill.inactive { background:#fff1f1;color:#a73838; }
+.driver-status-pill.update { margin-top:5px;background:#fff5df;color:#996214; }
+.driver-row-actions { display:flex;gap:6px;flex-wrap:wrap;min-width:205px; }
+.driver-row-actions button { padding:7px 9px;border:1px solid #d7e4f2;border-radius:8px;background:#f7fbff;color:#164b7b;font-size:9px;font-weight:850;cursor:pointer; }
+.driver-row-actions button:hover { background:#eaf3ff; }
+.driver-row-actions button.danger { color:#a23838;border-color:#f0d4d4;background:#fff8f8; }
+.driver-empty { padding:30px!important;text-align:center;color:#8b9aae!important; }
+.driver-admin-message,.driver-login-message { display:none;margin:14px 0;padding:11px 14px;border-radius:12px;font-size:12px;line-height:1.5; }
+.driver-admin-message.show,.driver-login-message.show { display:block; }
+.driver-admin-message.success,.driver-login-message.success { background:#eaf8f0;color:#176443; }
+.driver-admin-message.error,.driver-login-message.error { background:#fff0f0;color:#a12c2c; }
+.driver-admin-message.info,.driver-login-message.info { background:#edf5ff;color:#1d5689; }
+.driver-assign-backdrop { display:none;position:fixed;inset:0;z-index:5000;align-items:center;justify-content:center;padding:18px;background:rgba(7,22,40,.62);backdrop-filter:blur(5px); }
+.driver-assign-backdrop.show { display:flex; }
+.driver-assign-modal { position:relative;width:min(100%,560px);max-height:min(85vh,760px);overflow:auto;padding:26px;background:#fff;border-radius:20px;box-shadow:0 28px 90px rgba(0,0,0,.25); }
+.driver-assign-modal h2 { margin:7px 0;color:#143f73;font-size:22px; }
+.driver-assign-modal p { margin:0 0 15px;color:#718096;font-size:12px;line-height:1.5; }
+.driver-modal-close { position:absolute;right:14px;top:13px;width:34px;height:34px;border:0;border-radius:50%;background:#f1f5f9;color:#475569;font-size:23px;cursor:pointer; }
+.driver-student-pick-list { display:grid;gap:7px;max-height:48vh;overflow:auto;padding:2px; }
+.driver-student-option { display:flex;align-items:flex-start;gap:10px;padding:11px;border:1px solid #e2eaf3;border-radius:11px;background:#fbfdff;color:#354b63;font-size:11px; }
+.driver-student-option input { margin-top:2px;accent-color:#1d6fd1; }
+.driver-student-option small { display:block;margin-top:3px;color:#8190a3; }
+.driver-student-option.is-assigned { opacity:.55;background:#f2f4f7; }
+.driver-student-option.is-assigned input { pointer-events:none; }
+.driver-assign-actions { display:flex;justify-content:flex-end;gap:8px;margin-top:17px; }
+.driver-login-page .auth-page-pro { padding-top:45px; }
+.driver-login-page .driver-login-message { margin-top:13px; }
+@media(max-width:1100px){.driver-admin-summary{grid-template-columns:repeat(2,minmax(0,1fr));}.driver-admin-layout{grid-template-columns:1fr;}}
+@media(max-width:650px){.driver-admin-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}.driver-admin-summary article{padding:12px;gap:9px;}.driver-admin-summary article>span{width:34px;height:34px;flex-basis:34px;font-size:17px;}.driver-admin-summary strong{font-size:19px;}.driver-admin-card{padding:17px 14px;border-radius:16px;}.driver-admin-form{grid-template-columns:1fr;}.driver-admin-form button{grid-column:auto;width:100%;}.driver-directory-header{align-items:flex-start;}.driver-assign-modal{padding:23px 17px;}.driver-assign-actions{flex-direction:column-reverse;}.driver-assign-actions button{width:100%;}}
+
+
+/* Privacy notice for driver documents */
+.driver-private-docs-note{margin:12px 0 18px;padding:12px 14px;border:1px solid #f2d59b;border-radius:12px;background:#fff8e8;color:#745318;font-size:13px;line-height:1.55}

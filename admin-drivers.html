@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#143f73">
+  <title>Driver Management | MUTHAQUS GLOBAL ENTERPRISE</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body class="admin-drivers-page">
+<div class="app-shell">
+  <aside class="pro-sidebar admin-side">
+    <div class="sidebar-brand"><span>🚐</span><div><strong>MUTHAQUS GLOBAL ENTERPRISE</strong><small>Admin Control</small></div></div>
+    <nav class="sidebar-menu sidebar-menu-categorized" aria-label="Admin navigation"><div class="sidebar-nav-group"><span class="sidebar-nav-label">OVERVIEW</span><a href="admin-dashboard.html"><span aria-hidden="true">📊</span><span class="sidebar-nav-text">Dashboard</span></a></div><div class="sidebar-nav-group"><span class="sidebar-nav-label">OPERATIONS</span><a href="admin-maintenance.html"><span aria-hidden="true">🚐</span><span class="sidebar-nav-text">Maintenance & Operations</span></a></div><div class="sidebar-nav-group"><span class="sidebar-nav-label">PEOPLE & TRANSPORT</span><a href="admin-students.html"><span aria-hidden="true">🎒</span><span class="sidebar-nav-text">Students</span></a><a href="admin-parents.html"><span aria-hidden="true">👨‍👩‍👧</span><span class="sidebar-nav-text">Parents</span></a><a href="admin-drivers.html" class="active" aria-current="page"><span aria-hidden="true">🧑‍✈️</span><span class="sidebar-nav-text">Driver Management</span></a></div><div class="sidebar-nav-group"><span class="sidebar-nav-label">FINANCE</span><a href="admin-payments.html"><span aria-hidden="true">💳</span><span class="sidebar-nav-text">Payments</span></a></div><div class="sidebar-nav-group"><span class="sidebar-nav-label">COMMUNICATION</span><a href="admin-announcements.html"><span aria-hidden="true">📢</span><span class="sidebar-nav-text">Announcements</span></a></div><div class="sidebar-nav-group"><span class="sidebar-nav-label">BUSINESS TOOLS</span><a href="admin-analytics.html"><span aria-hidden="true">📈</span><span class="sidebar-nav-text">Analytics</span></a><a href="admin-rules.html"><span aria-hidden="true">📘</span><span class="sidebar-nav-text">Manage Rules</span></a></div><div class="sidebar-nav-group"><span class="sidebar-nav-label">ADMINISTRATION</span><a href="admin-settings.html"><span aria-hidden="true">⚙️</span><span class="sidebar-nav-text">Settings</span></a></div><div class="sidebar-nav-group"><span class="sidebar-nav-label">SUPPORT</span><a href="https://wa.me/60178078271" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">💬</span><span class="sidebar-nav-text">WhatsApp</span></a></div></nav>
+    <div class="sidebar-bottom"><div class="mini-help"><strong>Admin Mode</strong><p>Manage drivers, assigned students and transport records.</p></div><a href="#" onclick="adminLogout(); return false;" class="logout-btn"><span>🚪</span> Logout</a></div>
+  </aside>
+  <main class="app-main">
+    <div class="mobile-app-header mobile-admin-header"><div class="mobile-brand"><span>🚐</span><div><strong>MUTHAQUS GLOBAL ENTERPRISE</strong><small>Driver Management</small></div></div></div>
+    <nav class="mobile-bottom-nav admin-mobile-bottom" aria-label="Admin quick navigation"><a href="admin-dashboard.html"><span aria-hidden="true">📊</span><small>Home</small></a><a href="admin-students.html"><span aria-hidden="true">🎒</span><small>Students</small></a><a href="admin-parents.html"><span aria-hidden="true">👥</span><small>Parents</small></a><a href="admin-drivers.html" class="active" aria-current="page"><span aria-hidden="true">🧑‍✈️</span><small>Drivers</small></a><a href="admin-payments.html"><span aria-hidden="true">💳</span><small>Pay</small></a></nav>
+    <section class="page-hero-bar admin-hero driver-admin-hero">
+      <div><span class="page-kicker">PEOPLE & TRANSPORT</span><h1>Driver Management</h1><p>Create driver accounts, assign active students and request profile updates.</p></div>
+      <a href="admin-dashboard.html" class="btn btn-light-pro">Back to Dashboard</a>
+    </section>
+    <div id="driverAdminMessage" class="driver-admin-message" role="status" aria-live="polite"></div>
+    <section class="driver-admin-summary" aria-label="Driver summary">
+      <article><span>🧑‍✈️</span><div><small>Total drivers</small><strong id="driverCount">0</strong></div></article>
+      <article><span>✅</span><div><small>Active accounts</small><strong id="activeDriverCount">0</strong></div></article>
+      <article><span>📝</span><div><small>Updates required</small><strong id="updateDriverCount">0</strong></div></article>
+      <article><span>🎒</span><div><small>Active students available</small><strong id="availableStudentCount">0</strong></div></article>
+    </section>
+    <section class="driver-admin-layout">
+      <article class="driver-admin-card driver-create-card">
+        <div class="driver-admin-card-heading"><div><span class="driver-admin-kicker">NEW ACCOUNT</span><h2>Create Driver Account</h2><p>Provide a temporary password. The driver should change it after first access.</p></div><span>＋</span></div>
+        <form id="createDriverForm" class="driver-admin-form">
+          <label>Full name<input name="name" required maxlength="150" autocomplete="name" placeholder="Driver full name"></label>
+          <label>Email address<input name="email" type="email" required maxlength="160" autocomplete="email" placeholder="driver@email.com"></label>
+          <label>Phone number<input name="phone" maxlength="40" autocomplete="tel" placeholder="01X-XXXXXXX"></label>
+          <label>Temporary password<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="At least 12 characters"><small>12–72 UTF-8 bytes. Do not reuse your admin password.</small></label>
+          <button class="btn btn-primary-pro" type="submit">Create Driver Account</button>
+        </form>
+      </article>
+      <article class="driver-admin-card driver-admin-guide">
+        <div class="driver-admin-kicker">ADMIN WORKFLOW</div><h2>Manage driver access safely</h2>
+        <ul><li>Create one account for each authorised driver.</li><li>Assign only active or accepted students.</li><li>Request an update when documents or schedules change.</li><li>Deactivate access immediately when a driver leaves the service.</li></ul>
+        <div class="driver-admin-note">Driver document fields currently accept secure HTTPS file links. Do not use public links for identity documents unless access is restricted by the file provider.</div>
+      </article>
+    </section>
+    <section class="driver-admin-card driver-directory-card">
+      <div class="driver-directory-header"><div><span class="driver-admin-kicker">DIRECTORY</span><h2>Registered Drivers</h2><p>Account status, assigned students and update reminders.</p></div><button class="btn btn-light-pro" id="refreshDrivers" type="button">↻ Refresh</button></div>
+      <div class="driver-admin-table-wrap"><table class="driver-admin-table"><thead><tr><th>Driver</th><th>Contact</th><th>Van</th><th>Students</th><th>Status</th><th>Actions</th></tr></thead><tbody id="driversTable"><tr><td colspan="6" class="driver-empty">Loading drivers…</td></tr></tbody></table></div>
+    </section>
+  </main>
+</div>
+<div class="driver-assign-backdrop" id="assignDriverModal" aria-hidden="true">
+  <section class="driver-assign-modal" role="dialog" aria-modal="true" aria-labelledby="assignModalTitle">
+    <button class="driver-modal-close" type="button" id="closeAssignModal" aria-label="Close">×</button>
+    <span class="driver-admin-kicker">STUDENT ALLOCATION</span><h2 id="assignModalTitle">Assign students</h2><p id="assignModalDescription">Choose active or accepted students for this driver.</p>
+    <div id="assignStudentsList" class="driver-student-pick-list"></div>
+    <div class="driver-assign-actions"><button class="btn btn-light-pro" type="button" id="cancelAssign">Cancel</button><button class="btn btn-primary-pro" type="button" id="saveAssignments">Save assignments</button></div>
+  </section>
+</div>
+<script src="app.js"></script><script src="admin-drivers.js" defer></script>
+</body></html>

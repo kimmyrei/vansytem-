@@ -1,7 +1,7 @@
-const security = require("../lib/security");
 const { ObjectId } = require("mongodb");
 const webpush = require("web-push");
 const { connectToDatabase } = require("./_db");
+const { requireAdmin } = require("./_auth");
 
 function setupPaymentWebPush() {
   const publicKey = String(
@@ -175,8 +175,6 @@ async function sendPaymentStatusPush(
 }
 
 module.exports = async function handler(req, res) {
-  security.noCache(res);
-  if (!security.safeOrigin(req,res)) return;
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
@@ -227,7 +225,8 @@ module.exports = async function handler(req, res) {
 
     const { db } =
       await connectToDatabase();
-    if (!await security.requireAccount(db,req,res,"admin")) return;
+    const auth = await requireAdmin(db, req, res);
+    if (!auth) return;
 
     const paymentObjectId =
       new ObjectId(paymentId);
@@ -324,7 +323,7 @@ module.exports = async function handler(req, res) {
     return res.status(500).json({
       success: false,
       message:
-        "Failed to update payment status."
+        "Failed to update payment status.",
     });
   }
 };

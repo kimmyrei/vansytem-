@@ -1,5 +1,5 @@
 const CACHE_VERSION =
-    "muthaqus-pwa-v2-security-1";
+    "muthaqus-pwa-v110205-driver-security-1";
 
 const STATIC_CACHE =
     `${CACHE_VERSION}-static`;
@@ -13,6 +13,13 @@ const CORE_FILES = [
     "/offline.html",
     "/style.css",
     "/app.js",
+    "/admin-drivers.html",
+    "/admin-drivers.js",
+    "/driver-login.html",
+    "/driver-login.js",
+    "/driver-dashboard.html",
+    "/driver-dashboard.css",
+    "/driver-dashboard.js",
     "/manifest.webmanifest",
     "/icons/muthaqus-icon-64.png",
     "/icons/muthaqus-icon-192.png",

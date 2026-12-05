@@ -12,16 +12,36 @@
   };
 
   async function api(path, options = {}) {
-    const response = await fetch(`${API}${path}`, {
+    const actionMap = {
+      '/me': 'me',
+      '/operations/today': 'operations-today',
+      '/profile': 'profile',
+      '/documents': 'documents',
+      '/vehicle': 'vehicle',
+      '/route': 'route',
+      '/complete-update': 'complete-update',
+      '/change-password': 'change-password'
+    };
+    const action = actionMap[path];
+    if (!action) throw new Error('Tindakan tidak dikenali.');
+    const method = String(options.method || 'GET').toUpperCase();
+    const response = await fetch(`${API}?action=${encodeURIComponent(action)}`, {
+      ...options,
+      method,
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-      ...options
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       const error = new Error(payload.message || `Permintaan gagal (${response.status})`);
       error.status = response.status;
       error.payload = payload;
+      if (response.status === 401 || response.status === 403) {
+        localStorage.removeItem('vansystem_current_driver');
+        localStorage.removeItem('muthaqus_driver_last_activity');
+        window.location.replace('driver-login.html?reason=expired');
+      }
       throw error;
     }
     return payload;
@@ -121,8 +141,7 @@
 
   function showReminder(show) {
     const modal = $('#updateModal');
-    const key = 'mutahusDriverReminderDismissed';
-    if (!show || sessionStorage.getItem(key) === '1') return;
+    if (!show) return;
     const missing = state.missingSections.length ? state.missingSections : Object.keys(sectionNames);
     $('#reminderList').innerHTML = missing.map((keyName) => {
       const item = sectionNames[keyName];
@@ -139,11 +158,51 @@
     sessionStorage.setItem('mutahusDriverReminderDismissed', '1');
   }
 
+  function showPasswordChangeModal() {
+    const modal = $('#driverPasswordModal');
+    if (!modal) return;
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('driver-password-required');
+  }
+
+  function hidePasswordChangeModal() {
+    const modal = $('#driverPasswordModal');
+    if (!modal) return;
+    modal.classList.remove('show');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('driver-password-required');
+  }
+
+  const passwordForm = $('#driverPasswordForm');
+  passwordForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const oldPassword = form.elements.oldPassword.value;
+    const newPassword = form.elements.newPassword.value;
+    const confirmPassword = form.elements.confirmPassword.value;
+    const message = $('#driverPasswordMessage');
+    const button = form.querySelector('button[type="submit"]');
+    if (newPassword.length < 12 || newPassword.length > 128) { message.textContent = 'Kata laluan baharu mesti antara 12 hingga 128 aksara.'; return; }
+    if (newPassword !== confirmPassword) { message.textContent = 'Pengesahan kata laluan tidak sepadan.'; return; }
+    button.disabled = true; message.textContent = 'Menyimpan kata laluan…';
+    try {
+      const result = await api('/change-password', { method: 'POST', body: JSON.stringify({ oldPassword, newPassword }) });
+      form.reset(); message.textContent = ''; hidePasswordChangeModal(); toast(result.message || 'Kata laluan berjaya ditukar.'); await refreshData();
+    } catch (error) { message.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+
   async function refreshData() {
     const result = await api('/me');
     state.driver = result.driver;
     state.missingSections = result.missingSections || [];
     state.students = (result.driver && result.driver.assignedStudents) || [];
+    if (result.driver?.mustChangePassword) {
+      showPasswordChangeModal();
+      return;
+    }
+    hidePasswordChangeModal();
     fillForms(result.driver || {});
     renderStudents(state.students);
     updateSummary();
@@ -188,7 +247,7 @@
   $('#profileForm').addEventListener('submit', (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const payload = Object.fromEntries(['fullName','phone','email','address','emergencyContactName','emergencyContactPhone','photoUrl'].map((key) => [key, value(form, key)]));
+    const payload = Object.fromEntries(['fullName','phone','address','emergencyContactName','emergencyContactPhone','photoUrl'].map((key) => [key, value(form, key)]));
     saveForm('profileForm', '/profile', payload, 'Profil pemandu berjaya dikemas kini.');
   });
 
@@ -271,8 +330,25 @@
   });
   $('#operations').after(completionButton);
 
+  const DRIVER_LAST_ACTIVITY = 'muthaqus_driver_last_activity';
+  const DRIVER_SESSION_KEY = 'vansystem_current_driver';
+  const INACTIVITY_LIMIT = 15 * 60 * 1000;
+  let activityTimer = null;
+  function noteDriverActivity() { localStorage.setItem(DRIVER_LAST_ACTIVITY, String(Date.now())); }
+  async function logoutDriver() {
+    localStorage.removeItem(DRIVER_SESSION_KEY); localStorage.removeItem(DRIVER_LAST_ACTIVITY);
+    try { await fetch('/api/logout', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:'{}', keepalive:true }); } catch (_) {}
+    window.location.replace('driver-login.html');
+  }
+  $('#driverLogout').addEventListener('click', logoutDriver);
+  ['pointerdown','keydown','touchstart','scroll'].forEach(type => window.addEventListener(type, noteDriverActivity, { passive:true }));
+  if (!localStorage.getItem(DRIVER_LAST_ACTIVITY)) noteDriverActivity();
+  activityTimer = window.setInterval(() => {
+    const last = Number(localStorage.getItem(DRIVER_LAST_ACTIVITY) || 0);
+    if (!last || Date.now() - last >= INACTIVITY_LIMIT) logoutDriver();
+  }, 15000);
   refreshData().catch((error) => {
-    if (error.status === 401) showMessage('Sila log masuk sebagai pemandu untuk membuka dashboard ini.', 'error');
+    if (error.status === 401 || error.status === 403) window.location.replace('driver-login.html?reason=expired');
     else showMessage(error.message || 'Tidak dapat memuatkan maklumat pemandu.', 'error');
   });
 })();

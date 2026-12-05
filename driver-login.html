@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#143f73"><title>Driver Login | MUTHAQUS GLOBAL ENTERPRISE</title><link rel="stylesheet" href="./style.css"></head>
+<body class="driver-login-page">
+<header class="top-taskbar"><a href="index.html" class="brand-block"><span class="brand-icon">🚐</span><div><strong>Mutahus Global</strong><small>School Van Service</small></div></a><nav class="taskbar-links"><a href="index.html">Home</a><a href="parent-login.html">Parent Login</a><a href="admin-login.html" class="admin-pill">Admin Login</a></nav></header>
+<main class="auth-page-pro">
+  <section class="auth-info-panel"><div class="badge-pro">DRIVER PORTAL</div><h1>Driver Operations & Updates</h1><p>Log masuk untuk menyemak maklumat van, laluan, pelajar dan laporan perjalanan harian.</p><div class="info-grid-pro"><div>👤 Driver profile</div><div>📄 Documents</div><div>🚐 Vehicle details</div><div>🗺️ Routes & schedule</div><div>🎒 Student assignment</div><div>✅ Daily attendance</div></div></section>
+  <section class="auth-card-pro"><div class="form-header"><div class="form-icon">🧑‍✈️</div><h1>Driver Login</h1><p>Use the email and temporary password supplied by the administrator.</p></div>
+    <form id="driverLoginForm"><label for="driverEmail">Email address</label><input id="driverEmail" type="email" autocomplete="username" maxlength="160" required placeholder="driver@email.com"><label for="driverPassword">Password</label><input id="driverPassword" type="password" autocomplete="current-password" maxlength="128" required placeholder="Enter your password"><button class="btn btn-primary-pro full-btn" type="submit" id="driverLoginButton">Log in securely</button></form>
+    <p id="driverLoginMessage" class="driver-login-message" role="status" aria-live="polite"></p>
+    <div class="auth-extra-actions"><a href="index.html" class="btn btn-light-pro">Back to Website</a></div>
+  </section>
+</main>
+<script src="driver-login.js" defer></script>
+</body></html>

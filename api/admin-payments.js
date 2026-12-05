@@ -1,5 +1,5 @@
-const security = require("../lib/security");
 const { connectToDatabase } = require("./_db");
+const { requireAdmin } = require("./_auth");
 
 function cleanDate(value) {
   if (!value) return "";
@@ -11,8 +11,6 @@ function cleanDate(value) {
 }
 
 module.exports = async function handler(req, res) {
-  security.noCache(res);
-  if (!security.safeOrigin(req,res)) return;
   if (req.method !== "GET") {
     return res.status(405).json({
       success: false,
@@ -22,7 +20,8 @@ module.exports = async function handler(req, res) {
 
   try {
     const { db } = await connectToDatabase();
-    if (!await security.requireAccount(db,req,res,"admin")) return;
+    const auth = await requireAdmin(db, req, res);
+    if (!auth) return;
 
     const paymentsRaw = await db
       .collection("payments")
@@ -59,8 +58,8 @@ module.exports = async function handler(req, res) {
 
     const paidPayments = payments.filter(payment => payment.status === "Paid");
     const pendingPayments = payments.filter(payment => payment.status === "Pending");
-    const paidStudentIds = new Set(paidPayments.filter(p=>security.monthKey(p.month)===security.malaysiaMonth()).map(payment => payment.studentId));
-    const unpaidStudents = studentsRaw.filter(student => !student.archivedAt && ["Accepted","Active"].includes(student.status) && (!student.serviceStartMonth || student.serviceStartMonth <= security.malaysiaMonth()) && !paidStudentIds.has(student._id.toString()));
+    const paidStudentIds = new Set(paidPayments.map(payment => payment.studentId));
+    const unpaidStudents = studentsRaw.filter(student => !paidStudentIds.has(student._id.toString()));
 
     const summary = {
       totalCollection: paidPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
@@ -77,7 +76,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Failed to load admin payments."
+      message: "Failed to load admin payments.",
     });
   }
 };

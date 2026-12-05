@@ -1,14 +1,12 @@
-const security = require("../lib/security");
 const { ObjectId } = require("mongodb");
 const { connectToDatabase } = require("./_db");
+const { requireAdmin } = require("./_auth");
 
 function isValidServiceStartMonth(value) {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(value || ""));
 }
 
 module.exports = async function handler(req, res) {
-  security.noCache(res);
-  if (!security.safeOrigin(req,res)) return;
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
@@ -40,11 +38,12 @@ module.exports = async function handler(req, res) {
     }
 
     const { db } = await connectToDatabase();
-    if (!await security.requireAccount(db,req,res,"admin")) return;
+    const auth = await requireAdmin(db, req, res);
+    if (!auth) return;
 
     const student = await db
       .collection("students")
-      .findOne({ _id: studentObjectId, archivedAt: {$exists:false} });
+      .findOne({ _id: studentObjectId });
 
     if (!student) {
       return res.status(404).json({
@@ -54,19 +53,25 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "remove-student") {
-      await db.collection("students").updateOne({_id:studentObjectId},{$set:{status:"Rejected",archivedAt:new Date(),updatedAt:new Date()}});
+      await db
+        .collection("students")
+        .deleteOne({ _id: studentObjectId });
+
+      await db
+        .collection("payments")
+        .deleteMany({ studentId });
 
       return res.status(200).json({
         success: true,
         message:
-          "Student archived. Financial records preserved."
+          "Student and related payment records removed successfully."
       });
     }
 
     if (action === "update-amount") {
       const monthlyAmount = Number(data.monthlyAmount || 0);
 
-      if (!Number.isFinite(monthlyAmount) || monthlyAmount <= 0) {
+      if (!monthlyAmount || monthlyAmount <= 0) {
         return res.status(400).json({
           success: false,
           message: "Please enter a valid payment amount in RM."
@@ -152,7 +157,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Failed to update student record."
+      message: "Failed to update student record.",
     });
   }
 };

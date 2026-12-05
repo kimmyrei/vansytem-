@@ -1,6 +1,6 @@
-const security = require("../lib/security");
 const { ObjectId } = require("mongodb");
 const { connectToDatabase } = require("./_db");
+const { requireParent } = require("./_auth");
 
 
 function getMalaysiaTodayDate() {
@@ -20,8 +20,6 @@ function getMalaysiaTodayDate() {
 
 
 module.exports = async function handler(req, res) {
-  security.noCache(res);
-  if (!security.safeOrigin(req,res)) return;
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
@@ -31,12 +29,12 @@ module.exports = async function handler(req, res) {
 
   try {
     const data = req.body || {};
-
     const { db } = await connectToDatabase();
-    const account = await security.requireAccount(db,req,res,"parent");
-    if (!account) return;
-    const parentId = account._id.toString();
-    const parentEmailFromClient = account.email.toLowerCase();
+    const auth = await requireParent(db, req, res);
+    if (!auth) return;
+    const parent = auth.user;
+    const parentId = parent._id.toString();
+    const parentEmailFromClient = String(parent.email || "").trim().toLowerCase();
     const studentId = (data.studentId || "").trim();
     const paymentMode = (data.paymentMode || "one").trim();
     const studentIdsFromClient = Array.isArray(data.studentIds)
@@ -49,7 +47,7 @@ module.exports = async function handler(req, res) {
     const receiptType = (data.receiptType || "").trim();
     const receiptSize = Number(data.receiptSize || 0);
     const receiptDataUrl = (data.receiptDataUrl || "").trim();
-    const note = (data.note || "").trim();
+    const note = String(data.note || "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ").trim().slice(0, 1000);
 
     if (!parentId && !parentEmailFromClient) {
       return res.status(400).json({
@@ -58,7 +56,6 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    if (!security.monthKey(month)) return res.status(400).json({success:false,message:"Invalid payment month."});
     if ((!studentId && studentIdsFromClient.length === 0) || !month || !receiptName || !receiptDataUrl) {
       return res.status(400).json({
         success: false,
@@ -66,27 +63,35 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    if (!receiptDataUrl.startsWith("data:image/") && !receiptDataUrl.startsWith("data:application/pdf")) {
+    const dataUrlMatch = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/]+={0,2})$/.exec(receiptDataUrl);
+    if (!dataUrlMatch) {
       return res.status(400).json({
         success: false,
-        message: "Only receipt image or PDF files are supported."
+        message: "Format resit tidak disokong. Gunakan JPG, PNG, WebP atau PDF sahaja."
       });
     }
 
-    const parsedReceipt = receiptDataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif)|application\/pdf);base64,([A-Za-z0-9+/]+={0,2})$/);
-    if (!parsedReceipt) return res.status(400).json({success:false,message:"Upload a valid PNG, JPEG, WebP, GIF or PDF receipt."});
-    const bytes = Buffer.from(parsedReceipt[2], "base64");
-    const mime = parsedReceipt[1];
-    const valid = mime === "application/pdf" ? bytes.subarray(0,5).toString() === "%PDF-" : mime === "image/png" ? bytes.subarray(0,8).toString("hex") === "89504e470d0a1a0a" : mime === "image/jpeg" ? bytes.subarray(0,3).toString("hex") === "ffd8ff" : mime === "image/gif" ? /^GIF8[79]a$/.test(bytes.subarray(0,6).toString()) : bytes.subarray(0,4).toString()==="RIFF" && bytes.subarray(8,12).toString()==="WEBP";
-    if (!valid) return res.status(400).json({success:false,message:"Receipt file content does not match its type."});
-    if (bytes.length > 1.5 * 1024 * 1024 || receiptSize > 1.5 * 1024 * 1024) {
-      return res.status(400).json({
-        success: false,
-        message: "Receipt file is too large. Please upload a file below 1.5MB."
-      });
+    const detectedMime = dataUrlMatch[1].toLowerCase();
+    const receiptBuffer = Buffer.from(dataUrlMatch[2], "base64");
+    if (!receiptBuffer.length || receiptBuffer.length > 1.5 * 1024 * 1024) {
+      return res.status(400).json({ success: false, message: "Saiz fail resit mesti di bawah 1.5MB." });
     }
 
-    const targetStudentIds = [...new Set(paymentMode === "all" ? studentIdsFromClient : [studentId])];
+    // Verify file signatures, not just the browser-supplied MIME type.
+    const isJpeg = detectedMime === "image/jpeg" && receiptBuffer.length >= 3 && receiptBuffer[0] === 0xff && receiptBuffer[1] === 0xd8 && receiptBuffer[2] === 0xff;
+    const isPng = detectedMime === "image/png" && receiptBuffer.length >= 8 && receiptBuffer.subarray(0, 8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]));
+    const isWebp = detectedMime === "image/webp" && receiptBuffer.length >= 12 && receiptBuffer.toString("ascii", 0, 4) === "RIFF" && receiptBuffer.toString("ascii", 8, 12) === "WEBP";
+    const isPdf = detectedMime === "application/pdf" && receiptBuffer.subarray(0, 5).toString("ascii") === "%PDF-";
+    if (!(isJpeg || isPng || isWebp || isPdf)) {
+      return res.status(400).json({ success: false, message: "Kandungan fail tidak sepadan dengan format resit yang dipilih." });
+    }
+
+    // Store verified metadata rather than trusting client-supplied MIME and byte size.
+    const safeReceiptType = detectedMime;
+    const safeReceiptSize = receiptBuffer.length;
+    const safeReceiptName = String(receiptName || "resit").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 160) || "resit";
+
+    const targetStudentIds = paymentMode === "all" ? studentIdsFromClient : [studentId];
 
     if (targetStudentIds.length === 0) {
       return res.status(400).json({
@@ -106,20 +111,6 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    let parent = null;
-
-    if (parentId) {
-      try {
-        parent = await db.collection("parents").findOne({ _id: new ObjectId(parentId) });
-      } catch (error) {
-        parent = null;
-      }
-    }
-
-    if (!parent && parentEmailFromClient) {
-      parent = await db.collection("parents").findOne({ email: parentEmailFromClient });
-    }
-
     if (!parent) {
       return res.status(404).json({
         success: false,
@@ -134,7 +125,7 @@ module.exports = async function handler(req, res) {
       _id: { $in: studentObjectIds },
       $or: [
         { parentId: parentIdString },
-        { parentId: { $in: [null, ""] }, parentEmail: parentEmail }
+        { parentEmail: parentEmail }
       ]
     }).toArray();
 
@@ -145,9 +136,6 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    if (students.some(s=>s.archivedAt || !["Accepted","Active"].includes(s.status))) return res.status(400).json({success:false,message:"Only accepted or active students can make payments."});
-    const existing = await db.collection("payments").find({studentId:{$in:targetStudentIds},status:{$in:["Pending","Paid"]}},{projection:{month:1}}).toArray();
-    if (existing.some(p=>security.monthKey(p.month)===security.monthKey(month))) return res.status(409).json({success:false,message:"A pending or approved payment already exists for this month. Please check payment history."});
     const studentsWithoutAmount = students.filter(student => !Number(student.monthlyAmount || 0));
 
     if (studentsWithoutAmount.length > 0) {
@@ -182,9 +170,9 @@ module.exports = async function handler(req, res) {
         clientAmountSubmitted,
         datePaid,
         dateSource: "Auto server date - Asia/Kuala_Lumpur",
-        receiptName,
-        receiptType: mime,
-        receiptSize: bytes.length,
+        receiptName: safeReceiptName,
+        receiptType: safeReceiptType,
+        receiptSize: safeReceiptSize,
         receiptDataUrl,
         note,
         status: "Pending",
@@ -218,7 +206,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Failed to upload payment proof."
+      message: "Failed to upload payment proof.",
     });
   }
 };

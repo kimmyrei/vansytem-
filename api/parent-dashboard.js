@@ -1,7 +1,7 @@
-const security = require("../lib/security");
 const { ObjectId } = require("mongodb");
 const bcrypt = require("bcryptjs");
 const { connectToDatabase } = require("./_db");
+const { requireParent } = require("./_auth");
 
 function cleanDate(value) {
   if (!value) return "";
@@ -36,8 +36,8 @@ function defaultAnnouncements() {
 }
 
 
-async function updateParentProfile(db, data, res) {
-  const parentId = (data.parentId || "").trim();
+async function updateParentProfile(db, data, res, auth) {
+  const parentId = auth.user._id.toString();
   const name = (data.name || "").trim();
   const phone = (data.phone || "").trim();
   const email = (data.email || "").trim().toLowerCase();
@@ -49,17 +49,7 @@ async function updateParentProfile(db, data, res) {
     });
   }
 
-  let parentObjectId;
-
-  try {
-    parentObjectId = new ObjectId(parentId);
-  } catch (error) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid parent ID. Please login again."
-    });
-  }
-
+  const parentObjectId = auth.user._id;
   const parent = await db.collection("parents").findOne({ _id: parentObjectId });
 
   if (!parent) {
@@ -99,7 +89,7 @@ async function updateParentProfile(db, data, res) {
     {
       $or: [
         { parentId },
-        { parentId: { $in: [null, ""] }, parentEmail: oldEmail }
+        { parentEmail: oldEmail }
       ]
     },
     {
@@ -116,7 +106,7 @@ async function updateParentProfile(db, data, res) {
     {
       $or: [
         { parentId },
-        { parentId: { $in: [null, ""] }, parentEmail: oldEmail }
+        { parentEmail: oldEmail }
       ]
     },
     {
@@ -143,33 +133,22 @@ async function updateParentProfile(db, data, res) {
   });
 }
 
-async function changeParentPassword(db, data, res) {
-  const parentId = (data.parentId || "").trim();
+async function changeParentPassword(db, data, res, auth) {
+  const parentObjectId = auth.user._id;
   const oldPassword = data.oldPassword || "";
   const newPassword = data.newPassword || "";
 
-  if (!parentId || !oldPassword || !newPassword) {
+  if (!oldPassword || !newPassword) {
     return res.status(400).json({
       success: false,
       message: "Current password and new password are required."
     });
   }
 
-  if (newPassword.length < 6) {
+  if (newPassword.length < 12 || newPassword.length > 128 || Buffer.byteLength(newPassword, "utf8") > 72) {
     return res.status(400).json({
       success: false,
-      message: "New password must be at least 6 characters."
-    });
-  }
-
-  let parentObjectId;
-
-  try {
-    parentObjectId = new ObjectId(parentId);
-  } catch (error) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid parent ID. Please login again."
+      message: "Kata laluan baharu mesti sekurang-kurangnya 12 aksara dan maksimum 72 bait UTF-8."
     });
   }
 
@@ -191,17 +170,13 @@ async function changeParentPassword(db, data, res) {
     });
   }
 
-  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const passwordHash = await bcrypt.hash(newPassword, 12);
 
   await db.collection("parents").updateOne(
     { _id: parentObjectId },
-    {
-      $set: {
-        passwordHash,
-        updatedAt: new Date()
-      }
-    }
+    { $set: { passwordHash, failedLoginAttempts: 0, lockUntil: null, updatedAt: new Date() } }
   );
+  await db.collection("auth_sessions").deleteMany({ role: "parent", userId: parentObjectId, _id: { $ne: auth.sessionId } });
 
   return res.status(200).json({
     success: true,
@@ -210,132 +185,53 @@ async function changeParentPassword(db, data, res) {
 }
 
 
+function normalizePhone(value) {
+  return String(value || "").replace(/\D/g, "");
+}
+
+async function resetParentPassword(db, data, res) {
+  return res.status(410).json({
+    success: false,
+    message: "Tetapan semula kata laluan kendiri belum tersedia kerana pengesahan e-mel/OTP belum dikonfigurasikan. Sila hubungi pentadbir untuk pengesahan identiti."
+  });
+}
+
 module.exports = async function handler(req, res) {
-  security.noCache(res);
-  if (!security.safeOrigin(req,res)) return;
-  if (req.method === "POST") {
-    try {
-      const { db } = await connectToDatabase();
-      const data = req.body || {};
-      const action = (data.action || "").trim();
-
-      if (action === "logout") return security.endSession(db,req,res,"parent");
-      if (action === "reset-parent-password") return res.status(403).json({success:false,message:"For your security, contact the administrator to recover your account."});
-      const parent = await security.requireAccount(db,req,res,"parent");
-      if (!parent) return;
-      data.parentId = parent._id.toString();
-      if (action === "change-parent-password") data.email = parent.email;
-      if (action === "service-request") {
-        const subject = String(data.subject || "").trim().slice(0,200);
-        const details = String(data.details || "").trim().slice(0,5000);
-        if (!subject || !details) return res.status(400).json({success:false,message:"Subject and details are required."});
-        await db.collection("transport_operations").insertOne({type:"requests",parentId:parent._id.toString(),parentName:parent.name,subject,details,status:"Open",createdAt:new Date(),updatedAt:new Date()});
-        return res.status(200).json({success:true,message:"Service request submitted."});
-      }
-      if (action === "update-parent-profile") {
-        return updateParentProfile(db, data, res);
-      }
-
-
-      if (action === "change-parent-password") {
-        return changeParentPassword(db, data, res);
-      }
-
-      return res.status(400).json({
-        success: false,
-        message: "Invalid parent dashboard action."
-      });
-    } catch (error) {
-      return res.status(500).json({
-        success: false,
-        message: "Parent profile request failed."
-      });
-    }
-  }
-
-  if (req.method !== "GET") {
-    return res.status(405).json({
-      success: false,
-      message: "Method not allowed. Use GET or POST only."
-    });
-  }
-
   try {
     const { db } = await connectToDatabase();
-    const account = await security.requireAccount(db,req,res,"parent");
-    if (!account) return;
-    if (req.query.action === "service-requests") {
-      const records = await db.collection("transport_operations").find({type:"requests",parentId:account._id.toString(),archivedAt:{$exists:false}},{projection:{subject:1,details:1,status:1,createdAt:1}}).sort({createdAt:-1}).toArray();
-      return res.status(200).json({success:true,records});
-    }
-    const parentId = account._id.toString();
-    const queryEmail = account.email.toLowerCase();
 
-    if (!parentId && !queryEmail) {
-      return res.status(400).json({
-        success: false,
-        message: "Parent ID or email is missing. Please login again."
-      });
+    if (req.method === "POST") {
+      const data = req.body || {};
+      const action = String(data.action || "").trim();
+      if (action === "reset-parent-password") return resetParentPassword(db, data, res);
+
+      const auth = await requireParent(db, req, res);
+      if (!auth) return;
+      if (action === "update-parent-profile") return updateParentProfile(db, data, res, auth);
+      if (action === "change-parent-password") return changeParentPassword(db, data, res, auth);
+      return res.status(400).json({ success: false, message: "Invalid parent dashboard action." });
     }
 
-    let parent = null;
-
-    if (parentId) {
-      try {
-        parent = await db.collection("parents").findOne({ _id: new ObjectId(parentId) });
-      } catch (error) {
-        parent = null;
-      }
+    if (req.method !== "GET") {
+      return res.status(405).json({ success: false, message: "Method not allowed. Use GET or POST only." });
     }
 
-    if (!parent && queryEmail) {
-      parent = await db.collection("parents").findOne({ email: queryEmail });
-    }
-
-    if (!parent) {
-      return res.status(404).json({
-        success: false,
-        message: "Parent account not found. Please login again."
-      });
-    }
-
-    const parentEmail = (parent.email || queryEmail || "").toLowerCase();
+    const auth = await requireParent(db, req, res);
+    if (!auth) return;
+    const parent = auth.user;
+    const parentEmail = String(parent.email || "").toLowerCase();
     const parentIdString = parent._id.toString();
 
-    const studentsRaw = await db
-      .collection("students")
-      .find({
-        $or: [
-          { parentId: parentIdString },
-          { parentId: { $in: [null, ""] }, parentEmail: parentEmail }
-        ]
-      })
-      .sort({ createdAt: -1 })
-      .toArray();
+    const studentsRaw = await db.collection("students").find({
+      $or: [{ parentId: parentIdString }, { parentEmail }]
+    }).sort({ createdAt: -1 }).toArray();
 
-    const paymentsRaw = await db
-      .collection("payments")
-      .find({
-        $or: [
-          { parentId: parentIdString },
-          { parentId: { $in: [null, ""] }, parentEmail: parentEmail }
-        ]
-      })
-      .sort({ createdAt: -1 })
-      .toArray();
+    const paymentsRaw = await db.collection("payments").find({
+      $or: [{ parentId: parentIdString }, { parentEmail }]
+    }).sort({ createdAt: -1 }).toArray();
 
-    let announcementsRaw = [];
-
-    try {
-      announcementsRaw = await db
-        .collection("announcements")
-        .find({ status: "Active" })
-        .sort({ createdAt: -1 })
-        .limit(5)
-        .toArray();
-    } catch (error) {
-      announcementsRaw = [];
-    }
+    const announcementsRaw = await db.collection("announcements")
+      .find({ status: "Active" }).sort({ createdAt: -1 }).limit(5).toArray();
 
     const children = studentsRaw.map(student => ({
       id: student._id.toString(),
@@ -388,18 +284,17 @@ module.exports = async function handler(req, res) {
       createdSort: payment.createdAt || new Date()
     }));
 
-    const announcements =
-      announcementsRaw.length > 0
-        ? announcementsRaw.map(item => ({
-            id: item._id.toString(),
-            title: item.title,
-            type: item.type || item.category || "General",
-            priority: item.priority || "Normal",
-            message: item.message,
-            date: cleanDate(item.createdAt || item.date),
-            status: item.status || "Active"
-          }))
-        : defaultAnnouncements();
+    const announcements = announcementsRaw.length > 0
+      ? announcementsRaw.map(item => ({
+          id: item._id.toString(),
+          title: item.title,
+          type: item.type || item.category || "General",
+          priority: item.priority || "Normal",
+          message: item.message,
+          date: cleanDate(item.createdAt || item.date),
+          status: item.status || "Active"
+        }))
+      : defaultAnnouncements();
 
     return res.status(200).json({
       success: true,
@@ -416,10 +311,8 @@ module.exports = async function handler(req, res) {
       announcements
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to load parent dashboard."
-    });
+    console.error("Parent dashboard API error:", error.message);
+    return res.status(500).json({ success: false, message: "Parent dashboard request failed. Please try again." });
   }
 };
 

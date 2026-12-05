@@ -530,28 +530,30 @@ function requireParentLogin() {
 }
 
 async function parentLogout() {
-    try { await fetch("/api/parent-dashboard", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"logout"})}); } catch(e) { alert("Unable to end the server session. Reconnect and logout again."); return; }
+    try {
+        await fetch("/api/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", keepalive: true });
+    } catch (error) { console.warn("Parent sign-out cleanup skipped:", error.message); }
     localStorage.removeItem(VS.currentParentKey);
     localStorage.removeItem("muthaqus_parent_last_activity");
-    window.location.href = "index.html";
+    window.location.replace("index.html");
 }
 
 async function adminLogout() {
     const admin = getCurrentAdmin();
-
     if (admin) {
-        step84RecordActivity({
+        await step84RecordActivity({
             category: "Security",
             action: "Admin logged out",
             target: admin.username || "admin",
             details: "The admin session was ended."
         });
     }
-
-    try { await fetch("/api/admin-dashboard", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"logout"})}); } catch(e) { alert("Unable to end the server session. Reconnect and logout again."); return; }
+    try {
+        await fetch("/api/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", keepalive: true });
+    } catch (error) { console.warn("Admin sign-out cleanup skipped:", error.message); }
     localStorage.removeItem(VS.adminKey);
     localStorage.removeItem("muthaqus_admin_last_activity");
-    window.location.href = "index.html";
+    window.location.replace("index.html");
 }
 
 async function registerParent(event) {
@@ -571,6 +573,15 @@ async function registerParent(event) {
         email: document.getElementById("parentEmail").value.trim(),
         password: document.getElementById("parentPassword").value
     };
+    const confirmPassword = document.getElementById("confirmPassword")?.value || "";
+    if (parentData.password.length < 12) {
+        alert("Password must be at least 12 characters.");
+        return;
+    }
+    if (parentData.password !== confirmPassword) {
+        alert("Password and confirmation do not match.");
+        return;
+    }
 
     try {
         const response = await fetch("/api/register-parent", {
@@ -1200,7 +1211,7 @@ async function loadPaymentUploadPage() {
 
         if (!result.success) {
             if (notice) {
-                notice.innerHTML = `<strong>Error:</strong> ${result.message || "Failed to load students."}`;
+                notice.innerHTML = `<strong>Error:</strong> ${mutahusSafeHtml(result.message || "Failed to load students.")}`;
             }
             if (allSummary) allSummary.innerText = "No child found.";
             return;
@@ -1230,7 +1241,7 @@ async function loadPaymentUploadPage() {
         }
     } catch (error) {
         if (notice) {
-            notice.innerHTML = `<strong>Error:</strong> ${error.message}`;
+            notice.innerHTML = `<strong>Error:</strong> ${mutahusSafeHtml(error.message)}`;
         }
         if (allSummary) allSummary.innerText = "Failed to load children.";
     }
@@ -1257,7 +1268,7 @@ function updateAllChildrenSummary() {
     const childList = children
         .map(child => {
             const schoolText = child.kafa ? `${child.school || "-"} + ${child.kafa}` : (child.school || "-");
-            return `${child.name} (${schoolText}) = RM${Number(child.monthlyAmount || 0).toFixed(2)}`;
+            return `${mutahusSafeHtml(child.name || "-")} (${mutahusSafeHtml(schoolText)}) = RM${Number(child.monthlyAmount || 0).toFixed(2)}`;
         })
         .join("<br>");
 
@@ -1426,11 +1437,11 @@ async function loadAdminDashboard() {
 
             recentTable.innerHTML += `
                 <tr>
-                    <td><strong>${payment.parentName || "-"}</strong><br><small>${payment.parentPhone || ""}</small></td>
-                    <td>${payment.studentName || "-"}</td>
-                    <td>${payment.month || "-"}</td>
-                    <td><strong>RM${payment.amount || 0}</strong></td>
-                    <td><span class="badge ${badgeClass}">${payment.status || "Pending"}</span></td>
+                    <td><strong>${mutahusSafeHtml(payment.parentName || "-")}</strong><br><small>${mutahusSafeHtml(payment.parentPhone || "")}</small></td>
+                    <td>${mutahusSafeHtml(payment.studentName || "-")}</td>
+                    <td>${mutahusSafeHtml(payment.month || "-")}</td>
+                    <td><strong>RM${Number(payment.amount || 0).toFixed(2)}</strong></td>
+                    <td><span class="badge ${badgeClass}">${mutahusSafeHtml(payment.status || "Pending")}</span></td>
                 </tr>
             `;
         });
@@ -4892,7 +4903,7 @@ async function updateStudentStatus(childId, status) {
 }
 
 async function removeStudent(childId) {
-    const confirmRemove = confirm("Archive this student? Historical payment records will be preserved.");
+    const confirmRemove = confirm("Are you sure you want to remove this student? Related payment records will also be removed.");
 
     if (!confirmRemove) return;
 
@@ -4915,7 +4926,7 @@ async function removeStudent(childId) {
             return;
         }
 
-        alert("Student archived. Financial records preserved.");
+        alert("Student removed successfully.");
         loadAdminStudents();
     } catch (error) {
         alert("Remove student error: " + error.message);
@@ -5007,21 +5018,21 @@ async function loadAdminParents() {
                         <div class="record-main-identity">
                             <span class="record-avatar">👤</span>
                             <div>
-                                <strong>${parent.name || "-"}</strong>
-                                <small>ID: ${parent.id || "-"}</small>
+                                <strong>${mutahusSafeHtml(parent.name || "-")}</strong>
+                                <small>ID: ${mutahusSafeHtml(parent.id || "-")}</small>
                             </div>
                         </div>
                     </td>
 
                     <td data-label="Phone">
-                        <a class="record-contact-link" href="tel:${parent.phone || ""}">
-                            ${parent.phone || "-"}
+                        <a class="record-contact-link" href="tel:${mutahusSafeHtml(String(parent.phone || "").replace(/[^0-9+]/g, ""))}">
+                            ${mutahusSafeHtml(parent.phone || "-")}
                         </a>
                     </td>
 
                     <td data-label="Email">
-                        <a class="record-contact-link record-email-link" href="mailto:${parent.email || ""}">
-                            ${parent.email || "-"}
+                        <a class="record-contact-link record-email-link" href="mailto:${mutahusSafeHtml(parent.email || "")}">
+                            ${mutahusSafeHtml(parent.email || "-")}
                         </a>
                     </td>
 
@@ -5030,11 +5041,11 @@ async function loadAdminParents() {
                     </td>
 
                     <td data-label="Payment">
-                        <span class="badge ${payClass}">${payStatus}</span>
+                        <span class="badge ${payClass}">${mutahusSafeHtml(payStatus)}</span>
                     </td>
 
                     <td data-label="Account">
-                        <span class="badge ${parentStatusClass}">${parentStatus}</span>
+                        <span class="badge ${parentStatusClass}">${mutahusSafeHtml(parentStatus)}</span>
                     </td>
 
                     <td data-label="Actions" class="record-action-cell">
@@ -5476,7 +5487,7 @@ async function updateParentStatus(parentId, status) {
 }
 
 async function removeParentAndRecords(parentId) {
-    const confirmRemove = confirm("Archive this parent and their children? Historical payment records will be preserved.");
+    const confirmRemove = confirm("Delete this parent account? This will also delete their children and payment records.");
 
     if (!confirmRemove) return;
 
@@ -5499,7 +5510,7 @@ async function removeParentAndRecords(parentId) {
             return;
         }
 
-        alert("Parent and children archived. Financial records preserved.");
+        alert("Parent, children and payment records deleted successfully.");
         loadAdminParents();
     } catch (error) {
         alert("Delete parent error: " + error.message);
@@ -5950,6 +5961,8 @@ function renderBusinessAnalytics() {
     const values = {
         analyticsRevenue: step94FormatMoney(report.revenue),
         analyticsExpenses: step94FormatMoney(report.expenses),
+        analyticsRevenueBreakdown: step94FormatMoney(report.revenue),
+        analyticsExpensesBreakdown: step94FormatMoney(report.expenses),
         analyticsNetProfit: step94FormatMoney(report.netProfit),
         analyticsCollectionRate: `${report.collectionRate.toFixed(1)}%`,
         analyticsOutstanding: step94FormatMoney(report.outstanding),
@@ -6661,14 +6674,8 @@ function getCurrentAdmin() {
             return admin;
         }
     } catch (error) {
-        if (savedAdmin === "true") {
-            return {
-                username: "admin",
-                name: "Admin",
-                role: "admin",
-                status: "Active"
-            };
-        }
+        // A boolean localStorage flag is never an authenticated admin identity.
+        localStorage.removeItem(VS.adminKey);
     }
 
     return null;
@@ -6695,7 +6702,11 @@ function protectAdminPages() {
         "admin-parents.html",
         "admin-payments.html",
         "admin-announcements.html",
-        "admin-rules.html"
+        "admin-rules.html",
+        "admin-settings.html",
+        "admin-maintenance.html",
+        "admin-analytics.html",
+        "admin-drivers.html"
     ];
 
     if (protectedAdminPages.includes(page)) {
@@ -7015,7 +7026,7 @@ async function loadParentProfilePage() {
         const result = await response.json();
 
         if (!result.success) {
-            if (infoBox) infoBox.innerHTML = `<p>${result.message || "Failed to load profile."}</p>`;
+            if (infoBox) infoBox.innerHTML = `<p>${mutahusSafeHtml(result.message || "Failed to load profile.")}</p>`;
             return;
         }
 
@@ -7030,13 +7041,13 @@ async function loadParentProfilePage() {
 
         if (infoBox) {
             infoBox.innerHTML = `
-                <strong>${currentParent.name || "Parent"}</strong>
-                <p>${currentParent.phone || "-"} • ${currentParent.email || "-"}</p>
-                <span class="badge paid">${currentParent.status || "Active"}</span>
+                <strong>${mutahusSafeHtml(currentParent.name || "Parent")}</strong>
+                <p>${mutahusSafeHtml(currentParent.phone || "-")} • ${mutahusSafeHtml(currentParent.email || "-")}</p>
+                <span class="badge paid">${mutahusSafeHtml(currentParent.status || "Active")}</span>
             `;
         }
     } catch (error) {
-        if (infoBox) infoBox.innerHTML = `<p>Profile error: ${error.message}</p>`;
+        if (infoBox) infoBox.innerHTML = `<p>Profile error: ${mutahusSafeHtml(error.message)}</p>`;
     }
 }
 
@@ -7102,8 +7113,8 @@ async function changeParentPassword(event) {
     const newPassword = document.getElementById("newPassword").value;
     const confirmPassword = document.getElementById("confirmPassword").value;
 
-    if (newPassword.length < 6) {
-        alert("New password must be at least 6 characters.");
+    if (newPassword.length < 12) {
+        alert("New password must be at least 12 characters.");
         return;
     }
 
@@ -7175,8 +7186,8 @@ async function resetParentPassword(event) {
     const newPassword = document.getElementById("resetNewPassword").value;
     const confirmPassword = document.getElementById("resetConfirmPassword").value;
 
-    if (newPassword.length < 6) {
-        alert("New password must be at least 6 characters.");
+    if (newPassword.length < 12) {
+        alert("New password must be at least 12 characters.");
         return;
     }
 
@@ -7260,8 +7271,8 @@ async function changeAdminPasswordFromPage(event) {
     const newPassword = document.getElementById("adminNewPassword").value;
     const confirmPassword = document.getElementById("adminConfirmPassword").value;
 
-    if (newPassword.length < 6) {
-        alert("New password must be at least 6 characters.");
+    if (newPassword.length < 12) {
+        alert("New password must be at least 12 characters.");
         return;
     }
 
@@ -7474,8 +7485,6 @@ async function restoreSystemBackup() {
         : "Merge this backup with current records? Matching records will be updated.";
 
     if (!confirm(warning)) return;
-    const adminPassword = prompt("Confirm your superadmin password to restore the backup:");
-    if (!adminPassword) return;
 
     const button = document.getElementById("restoreBackupButton");
     const originalText = button?.innerText || "";
@@ -7491,7 +7500,6 @@ async function restoreSystemBackup() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 action: "restore-backup",
-                adminPassword,
                 mode,
                 confirmation,
                 adminUsername: admin.username || "admin",
@@ -7559,12 +7567,11 @@ async function downloadSystemBackup() {
     );
 
     if (!confirmBackup) return;
-    const adminPassword = prompt("Confirm your superadmin password to export the backup:");
-    if (!adminPassword) return;
 
     try {
         const response = await fetch(
-            "/api/admin-dashboard", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"backup",adminPassword})}
+            "/api/admin-dashboard?action=backup&username=" +
+            encodeURIComponent(admin.username || "admin")
         );
         const result = await response.json();
 
@@ -7765,7 +7772,8 @@ function isMutahusMobileParentAuthPage(page) {
     return [
         "parent-login.html",
         "parent-register.html",
-        "parent-forgot-password.html"
+        "parent-forgot-password.html",
+        "driver-login.html"
     ].includes(page);
 }
 
@@ -7785,8 +7793,10 @@ function buildMutahusMobileFeatureItems(page) {
     if (isMutahusMobileAdminPage(page)) {
         items += mutahusMobileLink("admin-dashboard.html", "📊", "Dashboard", page);
         items += mutahusMobileLink("admin-students.html", "🎒", "Students", page);
-        items += mutahusMobileLink("admin-operations.html", "🚐", "Operations", page);
         items += mutahusMobileLink("admin-parents.html", "👨‍👩‍👧", "Parents", page);
+        items += mutahusMobileLink("admin-drivers.html", "🧑‍✈️", "Drivers", page);
+        items += mutahusMobileLink("admin-maintenance.html", "🔧", "Maintenance", page);
+        items += mutahusMobileLink("admin-analytics.html", "📈", "Analytics", page);
         items += mutahusMobileLink("admin-payments.html", "💳", "Payments", page);
         items += mutahusMobileLink("admin-announcements.html", "📢", "Announcements", page);
         items += mutahusMobileLink("admin-rules.html", "📘", "Rules", page);
@@ -7840,6 +7850,7 @@ function buildMutahusMobileFeatureItems(page) {
         items += mutahusMobileLink("index.html#faq", "❓", "FAQ", page);
         items += mutahusMobileLink("terms-rules.html", "📘", "Rules", page);
         items += mutahusMobileLink("parent-login.html", "🔐", "Parent Login", page);
+        items += mutahusMobileLink("driver-login.html", "🧑‍✈️", "Driver Login", page);
         items += mutahusMobileLink("admin-login.html", "🛡️", "Admin Login", page);
         note = "All public website links are grouped here for a consistent mobile experience.";
     }
@@ -8137,7 +8148,7 @@ function showFilterEmptyRow(tableId, colspan, message) {
 
     const row = document.createElement("tr");
     row.className = "mutahus-filter-empty-row";
-    row.innerHTML = `<td colspan="${colspan}">${message}</td>`;
+    row.innerHTML = `<td colspan="${Number(colspan) || 1}">${mutahusSafeHtml(message)}</td>`;
     table.appendChild(row);
 }
 
@@ -9850,7 +9861,12 @@ window.addEventListener("load", mutahusStep32CleanTopAndBankFix);
         "admin-payments.html",
         "admin-announcements.html",
         "admin-rules.html",
-        "admin-settings.html"
+        "admin-settings.html",
+        "admin-maintenance.html",
+        "admin-analytics.html",
+        "admin-drivers.html",
+        "driver-login.html",
+        "driver-dashboard.html"
     ]);
 
     const SIMPLE_REPAIR_MAP = {
@@ -9879,6 +9895,7 @@ window.addEventListener("load", mutahusStep32CleanTopAndBankFix);
         const page = currentPage();
 
         if (page.startsWith("admin-")) return "admin";
+        if (page.startsWith("driver-") ) return "driver";
 
         if (
             page.startsWith("parent-") ||
@@ -13166,9 +13183,11 @@ document.addEventListener("keydown", function (event) {
 
     const ADMIN_SESSION_KEY = "vansystem_admin_logged_in";
     const PARENT_SESSION_KEY = "vansystem_current_parent";
+    const DRIVER_SESSION_KEY = "vansystem_current_driver";
 
     const ADMIN_ACTIVITY_KEY = "muthaqus_admin_last_activity";
     const PARENT_ACTIVITY_KEY = "muthaqus_parent_last_activity";
+    const DRIVER_ACTIVITY_KEY = "muthaqus_driver_last_activity";
 
     const ADMIN_PROTECTED_PAGES = new Set([
         "admin-dashboard.html",
@@ -13177,7 +13196,10 @@ document.addEventListener("keydown", function (event) {
         "admin-payments.html",
         "admin-announcements.html",
         "admin-rules.html",
-        "admin-settings.html"
+        "admin-settings.html",
+        "admin-maintenance.html",
+        "admin-analytics.html",
+        "admin-drivers.html"
     ]);
 
     const PARENT_PROTECTED_PAGES = new Set([
@@ -13225,6 +13247,15 @@ document.addEventListener("keydown", function (event) {
                 sessionKey: PARENT_SESSION_KEY,
                 activityKey: PARENT_ACTIVITY_KEY,
                 loginPage: "parent-login.html"
+            };
+        }
+
+        if (page === "driver-dashboard.html" && localStorage.getItem(DRIVER_SESSION_KEY)) {
+            return {
+                role: "driver",
+                sessionKey: DRIVER_SESSION_KEY,
+                activityKey: DRIVER_ACTIVITY_KEY,
+                loginPage: "driver-login.html"
             };
         }
 
@@ -13279,9 +13310,9 @@ document.addEventListener("keydown", function (event) {
     }
 
     function warningMessage() {
-        return activeSession?.role === "admin"
-            ? "Your admin session will end soon to protect system and parent data."
-            : "Your parent session will end soon to protect your account information.";
+        if (activeSession?.role === "admin") return "Your admin session will end soon to protect system and parent data.";
+        if (activeSession?.role === "driver") return "Sesi pemandu akan tamat tidak lama lagi untuk melindungi maklumat operasi.";
+        return "Your parent session will end soon to protect your account information.";
     }
 
     function createSecurityWarning() {
@@ -13467,6 +13498,14 @@ document.addEventListener("keydown", function (event) {
 
         localStorage.removeItem(activeSession.sessionKey);
         localStorage.removeItem(activeSession.activityKey);
+        try {
+            window.fetch("/api/logout", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: "{}",
+                keepalive: true
+            });
+        } catch (error) { /* local sign-out remains effective */ }
 
         hideSecurityWarning();
 
@@ -18211,17 +18250,3 @@ document.addEventListener(
 );
 
 /* MUTHAQUS_ADMIN_PAYMENT_MOBILE_SYSTEMATIC */
-
-(function secureSessionExpiry(){
- const original = window.fetch.bind(window);
- window.fetch=async function(input,options){
-  const response=await original(input,options);
-  const page=location.pathname.split('/').pop();
-  const url=typeof input==='string'?input:input?.url||'';
-  if(response.status===401 && url.includes('/api/') && !url.includes('login-parent') && (await response.clone().json().catch(()=>({}))).message?.startsWith('Your session has expired')){
-   if(page.startsWith('admin-')&&page!=='admin-login.html'){localStorage.removeItem(VS.adminKey);location.replace('admin-login.html');}
-   else if(['parent-dashboard.html','parent-profile.html','add-student.html','upload-payment.html','parent-rules.html'].includes(page)){localStorage.removeItem(VS.currentParentKey);location.replace('parent-login.html');}
-  }
-  return response;
- };
-})();

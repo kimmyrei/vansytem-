@@ -1,10 +1,7 @@
-const security = require("../lib/security");
-const { ObjectId } = require("mongodb");
 const { connectToDatabase } = require("./_db");
+const { requireParent } = require("./_auth");
 
 module.exports = async function handler(req, res) {
-  security.noCache(res);
-  if (!security.safeOrigin(req,res)) return;
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
@@ -15,9 +12,10 @@ module.exports = async function handler(req, res) {
   try {
     const data = req.body || {};
     const { db } = await connectToDatabase();
-    const account = await security.requireAccount(db,req,res,"parent");
-    if (!account) return;
-    const parentId = account._id.toString();
+    const auth = await requireParent(db, req, res);
+    if (!auth) return;
+    const parent = auth.user;
+    const parentId = parent._id.toString();
 
     if (!parentId) {
       return res.status(400).json({
@@ -42,18 +40,6 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    let parentObjectId;
-    try {
-      parentObjectId = new ObjectId(parentId);
-    } catch (error) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid parent ID. Please login again."
-      });
-    }
-
-    const parent = await db.collection("parents").findOne({ _id: parentObjectId });
-
     if (!parent) {
       return res.status(404).json({
         success: false,
@@ -63,7 +49,7 @@ module.exports = async function handler(req, res) {
 
     const now = new Date();
     const serviceStartMonth =
-      security.malaysiaMonth(now);
+      `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
     const child = {
       parentId: parent._id.toString(),
@@ -99,7 +85,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Failed to save child details."
+      message: "Failed to save child details.",
     });
   }
 };
