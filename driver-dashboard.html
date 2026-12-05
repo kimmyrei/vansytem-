@@ -1,155 +1,253 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ms">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Driver Dashboard | Mutahus Global</title>
-  <link rel="stylesheet" href="driver-dashboard.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#103b63">
+  <title>Driver Portal | Muthaqus Global</title>
+  <link rel="stylesheet" href="driver-dashboard.css">
   <script src="driver-dashboard.js" defer></script>
 </head>
-<body>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#top"><span class="brand-mark">M</span><span><strong>MUTAHUS</strong><small>GLOBAL TRANSPORT</small></span></a>
-      <div class="side-label">DRIVER PORTAL</div>
-      <nav class="nav-links" aria-label="Navigasi utama">
-        <a class="active" href="#overview">Overview</a>
-        <a href="#profile">Profil pemandu</a>
-        <a href="#documents">Dokumen</a>
-        <a href="#vehicle">Maklumat van</a>
-        <a href="#route">Laluan & jadual</a>
-        <a href="#students">Senarai pelajar</a>
-        <a href="#operations">Operasi harian</a>
+<body class="driver-page">
+  <section id="loadingScreen" class="screen-state" aria-live="polite">
+    <div class="state-card">
+      <span class="state-mark">M</span>
+      <div class="loading-spinner" aria-hidden="true"></div>
+      <h1>Menyediakan ruang pemandu</h1>
+      <p>Sedang menyemak sesi dan maklumat akaun anda.</p>
+    </div>
+  </section>
+
+  <!-- First-login registration wizard. The dashboard remains hidden until all required details are saved. -->
+  <section id="onboardingView" class="setup-view" hidden>
+    <header class="setup-header">
+      <a class="brand-lockup" href="index.html" aria-label="Muthaqus Global Transport">
+        <span class="brand-symbol">M</span>
+        <span><strong>MUTHAQUS</strong><small>GLOBAL TRANSPORT</small></span>
+      </a>
+      <div class="setup-header-right">
+        <span class="secure-label"><span class="secure-dot"></span> Pendaftaran selamat</span>
+        <button class="quiet-button" id="setupLogout" type="button">Log keluar</button>
+      </div>
+    </header>
+
+    <main class="setup-layout">
+      <aside class="setup-rail">
+        <div class="rail-kicker">PENDAFTARAN PEMANDU</div>
+        <h1>Lengkapkan profil anda.</h1>
+        <p>Isi maklumat asas sebelum menggunakan Driver Dashboard. Maklumat disimpan selepas setiap langkah.</p>
+        <div class="setup-progress-track"><span id="setupProgressBar"></span></div>
+        <div class="setup-progress-copy"><strong id="setupProgressText">Langkah 1 daripada 4</strong><span id="setupProgressPercent">25%</span></div>
+        <nav class="setup-steps" aria-label="Langkah pendaftaran">
+          <button type="button" class="setup-step active" data-setup-step="0"><span class="step-number">01</span><span><strong>Maklumat diri</strong><small>Identiti dan hubungan</small></span><span class="step-check">✓</span></button>
+          <button type="button" class="setup-step" data-setup-step="1"><span class="step-number">02</span><span><strong>Lesen pemandu</strong><small>Butiran lesen memandu</small></span><span class="step-check">✓</span></button>
+          <button type="button" class="setup-step" data-setup-step="2"><span class="step-number">03</span><span><strong>Maklumat van</strong><small>Kenderaan dan dokumen</small></span><span class="step-check">✓</span></button>
+          <button type="button" class="setup-step" data-setup-step="3"><span class="step-number">04</span><span><strong>Laluan & jadual</strong><small>Kawasan dan hentian</small></span><span class="step-check">✓</span></button>
+        </nav>
+        <div class="rail-help"><span class="help-icon">i</span><p><strong>Perlukan bantuan?</strong><br>Hubungi pentadbir Mutahus Global jika anda tidak pasti maklumat yang perlu diisi.</p></div>
+      </aside>
+
+      <section class="setup-content">
+        <div class="setup-content-top">
+          <div>
+            <div class="eyebrow">SELAMAT DATANG KE MUTHAQUS GLOBAL</div>
+            <h2 id="setupGreeting">Pendaftaran pertama anda</h2>
+            <p>Lengkapkan empat bahagian di bawah. Anda boleh berhenti dan sambung semula kemudian.</p>
+          </div>
+          <div class="setup-account-chip"><span class="account-avatar" id="setupAvatar">DR</span><span><strong id="setupDriverName">Akaun pemandu</strong><small id="setupDriverEmail">—</small></span></div>
+        </div>
+
+        <div id="setupMessage" class="feedback-message" role="status" aria-live="polite"></div>
+
+        <form id="setupProfileForm" class="setup-form" data-setup-form="profile" novalidate>
+          <div class="form-intro"><span class="form-icon">01</span><div><div class="eyebrow">LANGKAH 1 / 4</div><h3>Maklumat diri</h3><p>Maklumat ini digunakan oleh pihak pengurusan untuk menghubungi anda.</p></div><span class="required-tag">Wajib diisi</span></div>
+          <div class="field-grid">
+            <label class="field"><span>Nama penuh <b>*</b></span><input name="fullName" type="text" autocomplete="name" maxlength="150" required placeholder="Seperti dalam kad pengenalan"><small>Nama ini akan dipaparkan dalam rekod pemandu.</small></label>
+            <label class="field"><span>Nombor telefon <b>*</b></span><input name="phone" type="tel" autocomplete="tel" maxlength="40" required placeholder="Contoh: 0123456789"></label>
+            <label class="field field-wide"><span>Alamat tempat tinggal <b>*</b></span><textarea name="address" autocomplete="street-address" maxlength="500" rows="3" required placeholder="No. rumah, jalan, taman, poskod dan bandar"></textarea></label>
+            <label class="field"><span>Nama kontak kecemasan <b>*</b></span><input name="emergencyContactName" type="text" maxlength="150" required placeholder="Nama ahli keluarga / waris"></label>
+            <label class="field"><span>Telefon kontak kecemasan <b>*</b></span><input name="emergencyContactPhone" type="tel" maxlength="40" required placeholder="Nombor yang boleh dihubungi"></label>
+            <label class="field field-wide"><span>E-mel akaun</span><input name="email" type="email" readonly aria-readonly="true"><small>E-mel ini ditetapkan oleh pentadbir dan tidak boleh ditukar di sini.</small></label>
+          </div>
+        </form>
+
+        <form id="setupDocumentsForm" class="setup-form" data-setup-form="documents" hidden novalidate>
+          <div class="form-intro"><span class="form-icon">02</span><div><div class="eyebrow">LANGKAH 2 / 4</div><h3>Lesen pemandu</h3><p>Masukkan butiran lesen yang masih sah.</p></div><span class="required-tag">Wajib diisi</span></div>
+          <div class="field-grid">
+            <label class="field"><span>Nombor lesen memandu <b>*</b></span><input name="licenseNumber" type="text" maxlength="80" required placeholder="Nombor pada lesen"></label>
+            <label class="field"><span>Kelas lesen <b>*</b></span><input name="licenseClass" type="text" maxlength="40" required placeholder="Contoh: D / PSV"></label>
+            <label class="field"><span>Tarikh tamat lesen <b>*</b></span><input name="licenseExpiry" type="date" required></label>
+            <label class="field"><span>Pautan dokumen lesen (pilihan)</span><input name="licenseFileUrl" type="url" maxlength="1000" placeholder="https://..."><small>Gunakan pautan storan peribadi yang terhad kepada pihak dibenarkan sahaja.</small></label>
+            <div class="privacy-note field-wide"><span>🔒</span><p><strong>Jaga kerahsiaan dokumen.</strong> Jangan tampal nombor MyKad atau pautan awam yang membolehkan sesiapa sahaja melihat dokumen anda. Sistem ini belum menyediakan muat naik fail peribadi terbina dalam.</p></div>
+          </div>
+        </form>
+
+        <form id="setupVehicleForm" class="setup-form" data-setup-form="vehicle" hidden novalidate>
+          <div class="form-intro"><span class="form-icon">03</span><div><div class="eyebrow">LANGKAH 3 / 4</div><h3>Maklumat van</h3><p>Daftarkan kenderaan yang digunakan untuk perkhidmatan pengangkutan.</p></div><span class="required-tag">Wajib diisi</span></div>
+          <div class="field-grid">
+            <label class="field"><span>Nombor pendaftaran van <b>*</b></span><input name="plateNumber" type="text" maxlength="20" required placeholder="Contoh: PXX 1234"></label>
+            <label class="field"><span>Model / jenis kenderaan</span><input name="makeModel" type="text" maxlength="120" placeholder="Contoh: Toyota Hiace"></label>
+            <label class="field"><span>Kapasiti tempat duduk <b>*</b></span><input name="capacity" type="number" min="1" max="100" step="1" required placeholder="Contoh: 12"></label>
+            <label class="field"><span>Tarikh tamat road tax <b>*</b></span><input name="roadTaxExpiry" type="date" required></label>
+            <label class="field"><span>Tarikh tamat insurans <b>*</b></span><input name="insuranceExpiry" type="date" required></label>
+            <label class="field"><span>Pautan dokumen road tax (pilihan)</span><input name="roadTaxFileUrl" type="url" maxlength="1000" placeholder="https://..."></label>
+            <label class="field field-wide"><span>Pautan dokumen insurans (pilihan)</span><input name="insuranceFileUrl" type="url" maxlength="1000" placeholder="https://..."></label>
+          </div>
+        </form>
+
+        <form id="setupRouteForm" class="setup-form" data-setup-form="route" hidden novalidate>
+          <div class="form-intro"><span class="form-icon">04</span><div><div class="eyebrow">LANGKAH 4 / 4</div><h3>Laluan & jadual</h3><p>Berikan sekurang-kurangnya satu hentian supaya pihak pengurusan memahami kawasan operasi anda.</p></div><span class="required-tag">Wajib diisi</span></div>
+          <div class="field-grid">
+            <label class="field field-wide"><span>Nama laluan <b>*</b></span><input name="routeName" type="text" maxlength="150" required placeholder="Contoh: Bertam Perdana ke sekolah sekitar Bertam"></label>
+            <label class="field field-wide"><span>Sekolah yang diliputi</span><input name="schools" type="text" maxlength="500" placeholder="Pisahkan nama sekolah dengan koma"></label>
+            <label class="field"><span>Waktu mula sesi pagi</span><input name="morningStart" type="time"></label>
+            <label class="field"><span>Waktu mula sesi petang</span><input name="afternoonStart" type="time"></label>
+            <label class="field field-wide"><span>Senarai hentian <b>*</b></span><textarea name="stopsText" rows="5" required placeholder="Satu hentian setiap baris: Nama hentian | Alamat | Waktu ambil&#10;Contoh: Taman Mutiara | Jalan Mutiara 2, Bertam | 6:40"></textarea><small>Format setiap baris: Nama hentian | Alamat penuh | Waktu ambil. Sekurang-kurangnya satu hentian diperlukan.</small></label>
+            <label class="field field-wide"><span>Catatan laluan (pilihan)</span><textarea name="notes" maxlength="1000" rows="2" placeholder="Maklumat tambahan tentang laluan"></textarea></label>
+          </div>
+        </form>
+
+        <div class="setup-footer">
+          <button class="secondary-button" id="setupPrevious" type="button" hidden>← Kembali</button>
+          <span class="save-hint" id="setupSaveHint">Maklumat disimpan secara berperingkat.</span>
+          <button class="primary-button" id="setupContinue" type="button">Simpan & teruskan <span>→</span></button>
+          <button class="primary-button" id="setupSubmit" type="button" hidden>Hantar pendaftaran <span>✓</span></button>
+        </div>
+        <p class="setup-bottom-note">Dengan meneruskan, anda mengesahkan maklumat yang diberikan adalah tepat. Pendaftaran akan direkodkan untuk semakan pihak pengurusan.</p>
+      </section>
+    </main>
+  </section>
+
+  <!-- Dashboard is hidden until the server confirms the required registration is complete. -->
+  <div id="driverApp" class="driver-app" hidden>
+    <aside class="driver-sidebar">
+      <a class="driver-brand" href="#overview">
+        <span class="driver-brand-mark">M</span>
+        <span><strong>MUTHAQUS</strong><small>GLOBAL TRANSPORT</small></span>
+      </a>
+      <div class="sidebar-section-label">DRIVER PORTAL</div>
+      <nav class="driver-nav" aria-label="Navigasi Driver Dashboard">
+        <a class="active" href="#overview"><span>⌂</span>Overview</a>
+        <a href="#profile"><span>♙</span>Profil pemandu</a>
+        <a href="#documents"><span>▤</span>Dokumen lesen</a>
+        <a href="#vehicle"><span>▣</span>Maklumat van</a>
+        <a href="#route"><span>⌖</span>Laluan & jadual</a>
+        <a href="#students"><span>♧</span>Senarai pelajar</a>
+        <a href="#operations"><span>✓</span>Operasi harian</a>
       </nav>
-      <div class="sidebar-note"><span class="live-dot"></span> Driver workspace</div>
+      <div class="sidebar-bottom">
+        <div class="sidebar-live"><span></span> Akaun pemandu aktif</div>
+        <button class="sidebar-logout" id="driverLogout" type="button">↪ Log keluar</button>
+      </div>
     </aside>
 
-    <main class="main-content" id="top">
-      <header class="topbar">
-        <div><div class="eyebrow">MUTAHUS GLOBAL / DRIVER PORTAL</div><h1>Driver Dashboard</h1></div>
-        <div class="topbar-right"><span class="user-chip"><span class="avatar" id="avatarInitials">DR</span><span id="driverNameTop">Pemandu</span></span></div>
+    <main class="driver-main">
+      <header class="driver-topbar">
+        <div class="topbar-title"><span class="eyebrow">MUTHAQUS GLOBAL / DRIVER PORTAL</span><h1>Driver Dashboard</h1></div>
+        <div class="topbar-actions"><span class="user-chip"><span class="user-avatar" id="avatarInitials">DR</span><span id="driverNameTop">Pemandu</span></span><button class="mobile-logout" id="driverLogoutMobile" type="button">Log keluar</button></div>
       </header>
 
-      <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+      <div id="pageMessage" class="feedback-message" role="status" aria-live="polite"></div>
 
-      <section class="welcome-panel" id="overview">
-        <div><div class="eyebrow light">PUSAT PENGURUSAN PEMANDU</div><h2>Selamat datang, <span id="driverNameWelcome">Pemandu</span></h2><p>Urus profil, dokumen, kenderaan, laluan dan operasi perjalanan anda di satu tempat.</p></div>
-        <div class="welcome-icon" aria-hidden="true">🚐</div>
+      <section class="driver-welcome" id="overview">
+        <div class="welcome-copy"><span class="welcome-kicker">RUANG KERJA PEMANDU</span><h2>Selamat datang, <span id="driverNameWelcome">Pemandu</span></h2><p>Semua maklumat perjalanan, pelajar dan operasi harian anda dalam satu tempat.</p><div class="welcome-status"><span class="status-dot"></span><span id="welcomeStatusText">Akaun aktif</span></div></div>
+        <div class="welcome-art" aria-hidden="true">🚐</div>
       </section>
 
-      <section class="summary-grid" aria-label="Ringkasan status">
-        <article class="summary-card"><span class="summary-label">Status pengesahan</span><strong id="verificationStatus">Menunggu</strong><small>Semakan pihak pengurusan</small></article>
-        <article class="summary-card"><span class="summary-label">Pelajar aktif</span><strong id="studentCount">0</strong><small>Pelajar di bawah jagaan anda</small></article>
-        <article class="summary-card"><span class="summary-label">Maklumat wajib</span><strong id="completionStatus">Perlu dilengkapkan</strong><small id="completionHint">Lengkapkan semua bahagian wajib</small></article>
+      <section class="dashboard-stats" aria-label="Ringkasan akaun">
+        <article class="stat-card"><span class="stat-icon indigo">✓</span><div><small>Status pengesahan</small><strong id="verificationStatus">Menunggu</strong><span>Semakan pihak pengurusan</span></div></article>
+        <article class="stat-card"><span class="stat-icon teal">♧</span><div><small>Pelajar aktif</small><strong id="studentCount">0</strong><span>Pelajar di bawah jagaan anda</span></div></article>
+        <article class="stat-card"><span class="stat-icon amber">▤</span><div><small>Maklumat wajib</small><strong id="completionStatus">Lengkap</strong><span id="completionHint">Profil pemandu terkini</span></div></article>
       </section>
 
-      <section class="section-card" id="profile">
-        <div class="section-heading"><div><div class="eyebrow">01 / PERSONAL</div><h2>Profil pemandu</h2><p>Pastikan pihak pengurusan boleh menghubungi anda.</p></div><span class="section-status" id="profileStatus">Belum lengkap</span></div>
-        <form id="profileForm" class="form-grid">
-          <label>Nama penuh<input name="fullName" required maxlength="150" autocomplete="name" /></label>
-          <label>Nombor telefon<input name="phone" required maxlength="40" autocomplete="tel" /></label>
-          <label>E-mel akaun<input name="email" type="email" maxlength="150" autocomplete="email" readonly aria-readonly="true" /></label>
-          <label class="span-2">Alamat<input name="address" required maxlength="500" autocomplete="street-address" /></label>
-          <label>Nama kontak kecemasan<input name="emergencyContactName" maxlength="150" /></label>
-          <label>Telefon kecemasan<input name="emergencyContactPhone" maxlength="40" /></label>
-          <label class="span-2">URL gambar profil (jika ada)<input name="photoUrl" type="url" placeholder="https://..." /></label>
-          <div class="form-actions span-2"><button class="button primary" type="submit">Simpan profil</button></div>
+      <section class="content-card" id="profile">
+        <div class="content-heading"><div><span class="eyebrow">01 / PROFIL</span><h2>Profil pemandu</h2><p>Pastikan pihak pengurusan boleh menghubungi anda.</p></div><span class="section-pill" id="profileStatus">Lengkap</span></div>
+        <form id="profileForm" class="field-grid dashboard-form">
+          <label class="field"><span>Nama penuh <b>*</b></span><input name="fullName" required maxlength="150" autocomplete="name"></label>
+          <label class="field"><span>Nombor telefon <b>*</b></span><input name="phone" required maxlength="40" autocomplete="tel"></label>
+          <label class="field field-wide"><span>Alamat <b>*</b></span><textarea name="address" required maxlength="500" rows="2"></textarea></label>
+          <label class="field"><span>Kontak kecemasan</span><input name="emergencyContactName" maxlength="150"></label>
+          <label class="field"><span>Telefon kecemasan</span><input name="emergencyContactPhone" maxlength="40"></label>
+          <label class="field field-wide"><span>E-mel akaun</span><input name="email" type="email" readonly></label>
+          <div class="form-actions field-wide"><button class="primary-button" type="submit">Simpan profil</button></div>
         </form>
       </section>
 
-      <section class="section-card" id="documents">
-        <p class="driver-private-docs-note" role="note">Jangan masukkan pautan awam untuk MyKad, lesen atau dokumen pengenalan. Gunakan pautan storan peribadi yang memerlukan kebenaran akses. Penyimpanan fail peribadi belum disediakan dalam sistem ini.</p>
-        <div class="section-heading"><div><div class="eyebrow">02 / DOCUMENTS</div><h2>Dokumen pemandu</h2><p>Isi butiran lesen dan pautan dokumen yang telah dimuat naik.</p></div><span class="section-status" id="documentsStatus">Belum lengkap</span></div>
-        <form id="documentsForm" class="form-grid">
-          <label>Nombor lesen<input name="licenseNumber" required maxlength="80" /></label>
-          <label>Kelas lesen<input name="licenseClass" maxlength="40" placeholder="Contoh: D / PSV" /></label>
-          <label>Tarikh tamat lesen<input name="licenseExpiry" type="date" required /></label>
-          <label>Pautan fail lesen (HTTPS, akses terhad)<input name="licenseFileUrl" type="url" required placeholder="https://..." /></label>
-          <label>Pautan dokumen pengenalan (akses terhad sahaja)<input name="identityDocumentUrl" type="url" placeholder="https://..." /></label>
-          <label>Pautan dokumen tambahan (akses terhad sahaja)<input name="otherDocumentUrl" type="url" placeholder="https://..." /></label>
-          <div class="form-hint span-2">Nota: Ruangan pautan ini menggunakan pautan daripada sistem muat naik fail sedia ada. Jangan masukkan dokumen sulit ke pautan awam.</div>
-          <div class="form-actions span-2"><button class="button primary" type="submit">Simpan dokumen</button></div>
+      <section class="content-card" id="documents">
+        <div class="content-heading"><div><span class="eyebrow">02 / DOKUMEN</span><h2>Lesen pemandu</h2><p>Semak nombor, kelas dan tarikh tamat lesen.</p></div><span class="section-pill" id="documentsStatus">Lengkap</span></div>
+        <div class="privacy-note compact"><span>🔒</span><p>Jangan masukkan pautan awam untuk dokumen pengenalan atau lesen. Sistem belum menyediakan storan fail peribadi terbina dalam.</p></div>
+        <form id="documentsForm" class="field-grid dashboard-form">
+          <label class="field"><span>Nombor lesen <b>*</b></span><input name="licenseNumber" required maxlength="80"></label>
+          <label class="field"><span>Kelas lesen <b>*</b></span><input name="licenseClass" required maxlength="40"></label>
+          <label class="field"><span>Tarikh tamat lesen <b>*</b></span><input name="licenseExpiry" type="date" required></label>
+          <label class="field"><span>Pautan fail lesen (pilihan)</span><input name="licenseFileUrl" type="url" maxlength="1000"></label>
+          <label class="field field-wide"><span>Pautan dokumen tambahan (pilihan)</span><input name="otherDocumentUrl" type="url" maxlength="1000"></label>
+          <div class="form-actions field-wide"><button class="primary-button" type="submit">Simpan dokumen</button></div>
         </form>
       </section>
 
-      <section class="section-card" id="vehicle">
-        <div class="section-heading"><div><div class="eyebrow">03 / VEHICLE</div><h2>Maklumat van</h2><p>Maklumat kenderaan dan tarikh luput dokumen.</p></div><span class="section-status" id="vehicleStatus">Belum lengkap</span></div>
-        <form id="vehicleForm" class="form-grid">
-          <label>Nombor pendaftaran<input name="plateNumber" required maxlength="20" /></label>
-          <label>Model / jenis van<input name="makeModel" maxlength="120" placeholder="Contoh: Toyota Hiace" /></label>
-          <label>Kapasiti tempat duduk<input name="capacity" type="number" min="1" max="100" required /></label>
-          <label>Tarikh tamat road tax<input name="roadTaxExpiry" type="date" required /></label>
-          <label>Tarikh tamat insurans<input name="insuranceExpiry" type="date" required /></label>
-          <label>Pautan dokumen road tax (akses terhad)<input name="roadTaxFileUrl" type="url" placeholder="https://..." /></label>
-          <label class="span-2">Pautan dokumen insurans (akses terhad)<input name="insuranceFileUrl" type="url" placeholder="https://..." /></label>
-          <div class="form-actions span-2"><button class="button primary" type="submit">Simpan maklumat van</button></div>
+      <section class="content-card" id="vehicle">
+        <div class="content-heading"><div><span class="eyebrow">03 / KENDERAAN</span><h2>Maklumat van</h2><p>Maklumat kenderaan dan tarikh luput dokumen.</p></div><span class="section-pill" id="vehicleStatus">Lengkap</span></div>
+        <form id="vehicleForm" class="field-grid dashboard-form">
+          <label class="field"><span>Nombor pendaftaran <b>*</b></span><input name="plateNumber" required maxlength="20"></label>
+          <label class="field"><span>Model / jenis van</span><input name="makeModel" maxlength="120"></label>
+          <label class="field"><span>Kapasiti tempat duduk <b>*</b></span><input name="capacity" type="number" min="1" max="100" required></label>
+          <label class="field"><span>Road tax tamat <b>*</b></span><input name="roadTaxExpiry" type="date" required></label>
+          <label class="field"><span>Insurans tamat <b>*</b></span><input name="insuranceExpiry" type="date" required></label>
+          <label class="field"><span>Pautan road tax (pilihan)</span><input name="roadTaxFileUrl" type="url" maxlength="1000"></label>
+          <label class="field field-wide"><span>Pautan insurans (pilihan)</span><input name="insuranceFileUrl" type="url" maxlength="1000"></label>
+          <div class="form-actions field-wide"><button class="primary-button" type="submit">Simpan maklumat van</button></div>
         </form>
       </section>
 
-      <section class="section-card" id="route">
-        <div class="section-heading"><div><div class="eyebrow">04 / ROUTE & SCHEDULE</div><h2>Laluan dan jadual</h2><p>Senaraikan lokasi hentian, sekolah dan waktu perjalanan.</p></div><span class="section-status" id="routeStatus">Belum lengkap</span></div>
-        <form id="routeForm" class="form-grid">
-          <label>Nama laluan<input name="routeName" required maxlength="150" placeholder="Contoh: Bertam Perdana - Sekolah" /></label>
-          <label>Sekolah terlibat<input name="schools" maxlength="500" placeholder="Pisahkan dengan koma" /></label>
-          <label>Waktu mula pagi<input name="morningStart" type="time" /></label>
-          <label>Waktu mula petang<input name="afternoonStart" type="time" /></label>
-          <label class="span-2">Senarai hentian (satu hentian setiap baris)<textarea name="stopsText" required rows="5" placeholder="Rumah A | Alamat penuh | 6:45 AM&#10;Rumah B | Alamat penuh | 6:55 AM"></textarea><small>Format: Nama hentian | Alamat | Waktu ambil</small></label>
-          <label class="span-2">Catatan laluan<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
-          <div class="form-actions span-2"><button class="button primary" type="submit">Simpan laluan</button></div>
+      <section class="content-card" id="route">
+        <div class="content-heading"><div><span class="eyebrow">04 / LALUAN</span><h2>Laluan & jadual</h2><p>Senaraikan sekolah, waktu perjalanan dan hentian utama.</p></div><span class="section-pill" id="routeStatus">Lengkap</span></div>
+        <form id="routeForm" class="field-grid dashboard-form">
+          <label class="field field-wide"><span>Nama laluan <b>*</b></span><input name="routeName" required maxlength="150"></label>
+          <label class="field field-wide"><span>Sekolah terlibat</span><input name="schools" maxlength="500" placeholder="Pisahkan dengan koma"></label>
+          <label class="field"><span>Waktu pagi</span><input name="morningStart" type="time"></label>
+          <label class="field"><span>Waktu petang</span><input name="afternoonStart" type="time"></label>
+          <label class="field field-wide"><span>Senarai hentian <b>*</b></span><textarea name="stopsText" required rows="4" placeholder="Nama hentian | Alamat | Waktu ambil"></textarea><small>Satu hentian setiap baris.</small></label>
+          <label class="field field-wide"><span>Catatan</span><textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+          <div class="form-actions field-wide"><button class="primary-button" type="submit">Simpan laluan</button></div>
         </form>
       </section>
 
-      <section class="section-card" id="students">
-        <div class="section-heading"><div><div class="eyebrow">05 / STUDENTS</div><h2>Senarai pelajar</h2><p>Senarai ini ditetapkan oleh pihak admin.</p></div><span class="section-status" id="studentsStatus">0 pelajar</span></div>
+      <section class="content-card" id="students">
+        <div class="content-heading"><div><span class="eyebrow">05 / PELAJAR</span><h2>Senarai pelajar</h2><p>Pelajar ditugaskan kepada anda oleh pihak pentadbir.</p></div><span class="section-pill" id="studentsStatus">0 pelajar</span></div>
         <div class="table-wrap"><table><thead><tr><th>Nama pelajar</th><th>Sekolah</th><th>Alamat pengambilan</th><th>Penjaga</th><th>Telefon</th></tr></thead><tbody id="studentsTable"><tr><td colspan="5" class="empty-cell">Tiada pelajar ditugaskan buat masa ini.</td></tr></tbody></table></div>
       </section>
 
-      <section class="section-card" id="operations">
-        <div class="section-heading"><div><div class="eyebrow">06 / DAILY OPERATIONS</div><h2>Operasi harian</h2><p>Kemas kini status perjalanan dan kehadiran pelajar untuk hari ini.</p></div><span class="section-status">Laporan harian</span></div>
-        <form id="operationsForm" class="form-grid">
-          <label>Status perjalanan<select name="tripStatus"><option value="not-started">Belum bermula</option><option value="on-route-to-school">Dalam perjalanan ke sekolah</option><option value="arrived-school">Tiba di sekolah</option><option value="on-route-home">Dalam perjalanan pulang</option><option value="completed">Selesai</option><option value="cancelled">Dibatalkan</option></select></label>
-          <label class="span-2">Catatan operasi<textarea name="note" rows="2" maxlength="1000" placeholder="Catatan ringkas untuk hari ini"></textarea></label>
-          <label class="span-2">Masalah kenderaan (jika ada)<textarea name="vehicleIssue" rows="2" maxlength="1000" placeholder="Nyatakan masalah atau kerosakan"></textarea></label>
-          <div class="span-2"><h3 class="subheading">Kehadiran pelajar</h3><div id="attendanceList" class="attendance-list"><p class="muted">Senarai pelajar akan dipaparkan selepas ditugaskan oleh admin.</p></div></div>
-          <div class="form-actions span-2"><button class="button primary" type="submit">Simpan laporan harian</button></div>
+      <section class="content-card" id="operations">
+        <div class="content-heading"><div><span class="eyebrow">06 / OPERASI HARIAN</span><h2>Status perjalanan & kehadiran</h2><p>Kemas kini perjalanan dan kehadiran pelajar untuk hari ini.</p></div><span class="section-pill">Laporan harian</span></div>
+        <form id="operationsForm" class="field-grid dashboard-form">
+          <label class="field"><span>Status perjalanan</span><select name="tripStatus"><option value="not-started">Belum bermula</option><option value="on-route-to-school">Dalam perjalanan ke sekolah</option><option value="arrived-school">Tiba di sekolah</option><option value="on-route-home">Dalam perjalanan pulang</option><option value="completed">Selesai</option><option value="cancelled">Dibatalkan</option></select></label>
+          <label class="field field-wide"><span>Catatan operasi</span><textarea name="note" rows="2" maxlength="1000" placeholder="Catatan ringkas untuk hari ini"></textarea></label>
+          <label class="field field-wide"><span>Masalah kenderaan (jika ada)</span><textarea name="vehicleIssue" rows="2" maxlength="1000" placeholder="Nyatakan masalah atau kerosakan"></textarea></label>
+          <div class="field field-wide"><span>Kehadiran pelajar</span><div id="attendanceList" class="attendance-list"><p class="empty-state">Senarai pelajar akan dipaparkan selepas ditugaskan oleh admin.</p></div></div>
+          <div class="form-actions field-wide"><button class="primary-button" type="submit">Simpan laporan harian</button></div>
         </form>
       </section>
-
-      <div class="bottom-note">Mutahus Global · Driver Management System</div>
+      <footer class="driver-footer">MUTHAQUS GLOBAL TRANSPORT · DRIVER PORTAL</footer>
     </main>
   </div>
 
-  <div class="modal-backdrop" id="updateModal" aria-hidden="true">
-    <section class="update-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <button class="modal-close" id="closeReminder" type="button" aria-label="Tutup peringatan">×</button>
-      <div class="modal-icon">🚐</div>
-      <div class="eyebrow">PERINGATAN PEMANDU</div>
-      <h2 id="modalTitle">Sila kemas kini maklumat anda</h2>
-      <p class="modal-copy">Pastikan maklumat pemandu, dokumen, kenderaan dan laluan sentiasa tepat. Peringatan ini akan muncul semula apabila anda login pada sesi seterusnya selagi kemas kini belum diselesaikan.</p>
-      <div class="reminder-list" id="reminderList"></div>
-      <button class="button primary full-width" id="goUpdate" type="button">Kemas kini sekarang <span>→</span></button>
-      <button class="button text-button full-width" id="remindLater" type="button">Ingatkan saya kemudian</button>
-      <p class="modal-footnote">Menutup peringatan tidak menandakan maklumat telah dikemas kini.</p>
-    </section>
-  </div>
-
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-<div class="driver-password-backdrop" id="driverPasswordModal" aria-hidden="true">
-  <section class="driver-password-modal" role="dialog" aria-modal="true" aria-labelledby="driverPasswordTitle">
-    <span class="driver-password-icon">🔐</span>
-    <p class="driver-kicker">SECURITY SETUP</p>
-    <h2 id="driverPasswordTitle">Tukar kata laluan sementara</h2>
-    <p>Untuk keselamatan akaun, anda perlu menetapkan kata laluan sendiri sebelum menggunakan Driver Dashboard.</p>
-    <form id="driverPasswordForm" class="driver-password-form">
-      <label>Kata laluan sementara<input name="oldPassword" type="password" required autocomplete="current-password" maxlength="128"></label>
-      <label>Kata laluan baharu<input name="newPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"><small>Minimum 12 aksara.</small></label>
-      <label>Sahkan kata laluan baharu<input name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
-      <p id="driverPasswordMessage" class="driver-password-message" role="alert" aria-live="polite"></p>
-      <button type="submit">Simpan kata laluan baharu</button>
-    </form>
+  <section id="passwordGate" class="gate-view" hidden>
+    <div class="gate-card">
+      <span class="gate-icon">🔐</span><span class="eyebrow">KESELAMATAN AKAUN</span>
+      <h1>Tetapkan kata laluan anda</h1>
+      <p>Ini kali pertama anda log masuk menggunakan kata laluan sementara. Tukar kepada kata laluan peribadi sebelum meneruskan pendaftaran.</p>
+      <form id="driverPasswordForm" class="gate-form">
+        <label class="field"><span>Kata laluan sementara <b>*</b></span><input name="oldPassword" type="password" required autocomplete="current-password" maxlength="128"></label>
+        <label class="field"><span>Kata laluan baharu <b>*</b></span><input name="newPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"><small>Minimum 12 aksara.</small></label>
+        <label class="field"><span>Sahkan kata laluan baharu <b>*</b></span><input name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+        <p id="driverPasswordMessage" class="feedback-message" role="alert" aria-live="polite"></p>
+        <button class="primary-button button-wide" type="submit">Simpan kata laluan</button>
+      </form>
+      <button class="text-button" id="passwordGateLogout" type="button">Log keluar</button>
+    </div>
   </section>
-</div>
 
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

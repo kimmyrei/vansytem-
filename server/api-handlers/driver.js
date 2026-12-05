@@ -21,9 +21,12 @@ function isValidFutureOrToday(value) {
 function missingSections(driver) {
   const p = driver.profile || {}, d = driver.documents || {}, v = driver.vehicle || {}, r = driver.route || {};
   const missing = [];
-  if (!p.fullName || !p.phone || !p.address) missing.push('profile');
-  if (!d.licenseNumber || !isValidFutureOrToday(d.licenseExpiry) || !d.licenseFileUrl) missing.push('documents');
-  if (!v.plateNumber || !Number(v.capacity) || !isValidFutureOrToday(v.roadTaxExpiry) || !isValidFutureOrToday(v.insuranceExpiry)) missing.push('vehicle');
+  if (!p.fullName || !p.phone || !p.address || !p.emergencyContactName || !p.emergencyContactPhone) missing.push('profile');
+  // A private document-storage upload endpoint is not part of the current deployment.
+  // Do not block first-time registration on a public file URL; verify the license details first.
+  if (!d.licenseNumber || !d.licenseClass || !isValidFutureOrToday(d.licenseExpiry)) missing.push('documents');
+  const capacity = Number(v.capacity);
+  if (!v.plateNumber || !Number.isInteger(capacity) || capacity < 1 || capacity > 100 || !isValidFutureOrToday(v.roadTaxExpiry) || !isValidFutureOrToday(v.insuranceExpiry)) missing.push('vehicle');
   if (!r.routeName || !Array.isArray(r.stops) || !r.stops.some(stop => stop.name && stop.address)) missing.push('route');
   return missing;
 }
@@ -96,7 +99,7 @@ module.exports = async function handler(req, res) {
         return res.status(400).json({ success: false, message: 'Kata laluan baharu mesti berbeza daripada kata laluan semasa.' });
       }
       const passwordMatches = await bcrypt.compare(oldPassword, driver.passwordHash || '');
-      if (!passwordMatches) return res.status(400).json({ success: false, code: 'INVALID_CURRENT_PASSWORD', message: 'Kata laluan semasa tidak betul.' });
+      if (!passwordMatches) return res.status(401).json({ success: false, message: 'Kata laluan semasa tidak betul.' });
       const passwordHash = await bcrypt.hash(newPassword, 12);
       await db.collection('drivers').updateOne({ _id: driver._id }, { $set: { passwordHash, mustChangePassword: false, passwordChangedAt: new Date(), failedLoginAttempts: 0, lockUntil: null, updatedAt: new Date() } });
       await db.collection('auth_sessions').deleteMany({ role: 'driver', userId: driver._id, _id: { $ne: auth.sessionId } });
@@ -113,6 +116,21 @@ module.exports = async function handler(req, res) {
       response.driver.assignedStudents = assigned;
       res.setHeader('Cache-Control', 'no-store, private');
       return res.status(200).json({ success: true, ...response });
+    }
+
+    // First-time registration (or an admin-requested profile update) must be
+    // completed before the driver can access students or daily operations.
+    // Existing PATCH actions are reused; no new endpoint or Serverless Function
+    // is introduced by this onboarding gate.
+    const onboardingPending = missingSections(driver).length > 0 || Boolean(driver.updateRequired);
+    const allowedDuringOnboarding = new Set(['profile', 'documents', 'vehicle', 'route', 'complete-update']);
+    if (onboardingPending && !allowedDuringOnboarding.has(action)) {
+      return res.status(403).json({
+        success: false,
+        code: 'DRIVER_SETUP_REQUIRED',
+        message: 'Lengkapkan pendaftaran pemandu sebelum menggunakan dashboard.',
+        missingSections: missingSections(driver)
+      });
     }
 
     if (req.method === 'GET' && action === 'operations-today') {

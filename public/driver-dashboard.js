@@ -1,363 +1,544 @@
 (() => {
   'use strict';
 
-  const API = '/api/driver';
-  const $ = (selector) => document.querySelector(selector);
-  const state = { driver: null, missingSections: [], students: [] };
-  const sectionNames = {
-    profile: ['Profil pemandu', '👤', '#profile'],
-    documents: ['Dokumen pemandu', '📄', '#documents'],
-    vehicle: ['Maklumat van', '🚐', '#vehicle'],
-    route: ['Laluan dan jadual', '🗺️', '#route']
-  };
+  const API_URL = '/api/driver';
+  const DRIVER_SESSION_KEY = 'vansystem_current_driver';
+  const LAST_ACTIVITY_KEY = 'muthaqus_driver_last_activity';
+  const INACTIVITY_LIMIT = 15 * 60 * 1000;
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
-  async function api(path, options = {}) {
-    const actionMap = {
-      '/me': 'me',
-      '/operations/today': 'operations-today',
-      '/profile': 'profile',
-      '/documents': 'documents',
-      '/vehicle': 'vehicle',
-      '/route': 'route',
-      '/complete-update': 'complete-update',
-      '/change-password': 'change-password'
-    };
-    const action = actionMap[path];
-    if (!action) throw new Error('Tindakan tidak dikenali.');
-    const method = String(options.method || 'GET').toUpperCase();
-    const response = await fetch(`${API}?action=${encodeURIComponent(action)}`, {
-      ...options,
+  const steps = [
+    { key: 'profile', title: 'Maklumat diri', action: 'profile', form: '#setupProfileForm' },
+    { key: 'documents', title: 'Lesen pemandu', action: 'documents', form: '#setupDocumentsForm' },
+    { key: 'vehicle', title: 'Maklumat van', action: 'vehicle', form: '#setupVehicleForm' },
+    { key: 'route', title: 'Laluan & jadual', action: 'route', form: '#setupRouteForm' }
+  ];
+  const state = { driver: null, missingSections: [], students: [], currentStep: 0, setupMode: false, activityTimer: null };
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  }
+
+  async function request(action, method = 'GET', body) {
+    const options = {
       method,
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const error = new Error(payload.message || `Permintaan gagal (${response.status})`);
+      headers: { Accept: 'application/json' }
+    };
+    if (body !== undefined) {
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(`${API_URL}?action=${encodeURIComponent(action)}`, options);
+    const raw = await response.text();
+    let result;
+    try { result = raw ? JSON.parse(raw) : {}; }
+    catch (_) {
+      const error = new Error('Server tidak memulangkan data yang sah. Sila refresh halaman atau hubungi pentadbir.');
       error.status = response.status;
-      error.payload = payload;
-      if (response.status === 401) {
-        // Only a genuinely missing/expired session should end the driver session.
-        // A 403 can mean a permission, CSRF, or required-update issue; keep the
-        // driver on this page so the real server message can be shown.
-        localStorage.removeItem('vansystem_current_driver');
-        localStorage.removeItem('muthaqus_driver_last_activity');
-        window.location.replace('driver-login.html?reason=expired');
-      }
       throw error;
     }
+    if (!response.ok || result.success === false) {
+      const error = new Error(result.message || `Permintaan gagal (${response.status}).`);
+      error.status = response.status;
+      error.code = result.code || '';
+      error.payload = result;
+      throw error;
+    }
+    return result;
+  }
+
+  function formatDate(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value).slice(0, 10) : date.toISOString().slice(0, 10);
+  }
+
+  function setForm(form, values = {}) {
+    if (!form) return;
+    Object.entries(values).forEach(([name, value]) => {
+      const field = form.elements.namedItem(name);
+      if (!field) return;
+      if (field.type === 'date') field.value = formatDate(value);
+      else if (field.type === 'email' && field.readOnly) field.value = value || '';
+      else field.value = value ?? '';
+    });
+  }
+
+  function collectForm(form, names) {
+    const payload = {};
+    names.forEach(name => {
+      const field = form.elements.namedItem(name);
+      if (field) payload[name] = String(field.value || '').trim();
+    });
     return payload;
   }
 
-  function showMessage(message, type = 'success') {
-    const box = $('#pageMessage');
-    box.textContent = message;
-    box.className = `page-message show ${type}`;
-    window.setTimeout(() => box.classList.remove('show'), 4500);
+  function parseStops(text) {
+    return String(text || '').split(/\r?\n/).map((line, index) => {
+      const [name = '', address = '', pickupTime = ''] = line.split('|').map(part => part.trim());
+      return { name, address, pickupTime, order: index + 1 };
+    }).filter(stop => stop.name || stop.address);
+  }
+
+  function payloadFor(key, form) {
+    if (key === 'profile') return collectForm(form, ['fullName', 'phone', 'address', 'emergencyContactName', 'emergencyContactPhone']);
+    if (key === 'documents') return collectForm(form, ['licenseNumber', 'licenseClass', 'licenseExpiry', 'licenseFileUrl']);
+    if (key === 'vehicle') return collectForm(form, ['plateNumber', 'makeModel', 'capacity', 'roadTaxExpiry', 'insuranceExpiry', 'roadTaxFileUrl', 'insuranceFileUrl']);
+    if (key === 'route') {
+      const payload = collectForm(form, ['routeName', 'morningStart', 'afternoonStart', 'notes']);
+      payload.schools = String(form.elements.schools?.value || '').split(',').map(item => item.trim()).filter(Boolean);
+      payload.stops = parseStops(form.elements.stopsText?.value || '');
+      return payload;
+    }
+    return {};
+  }
+
+
+  function validateSetupPayload(key, form, payload) {
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
+    if (key === 'documents' && payload.licenseExpiry < today) {
+      return { field: form.elements.licenseExpiry, message: 'Tarikh tamat lesen mesti hari ini atau tarikh akan datang.' };
+    }
+    if (key === 'vehicle') {
+      if (Number(payload.capacity) < 1 || Number(payload.capacity) > 100 || !Number.isInteger(Number(payload.capacity))) {
+        return { field: form.elements.capacity, message: 'Kapasiti tempat duduk mesti antara 1 hingga 100.' };
+      }
+      if (payload.roadTaxExpiry < today) return { field: form.elements.roadTaxExpiry, message: 'Tarikh tamat road tax telah berlalu.' };
+      if (payload.insuranceExpiry < today) return { field: form.elements.insuranceExpiry, message: 'Tarikh tamat insurans telah berlalu.' };
+    }
+    if (key === 'route') {
+      if (!payload.stops.length || !payload.stops.some(stop => stop.name && stop.address)) {
+        return { field: form.elements.stopsText, message: 'Masukkan sekurang-kurangnya satu hentian dengan nama dan alamat lengkap. Gunakan format: Nama | Alamat | Masa.' };
+      }
+    }
+    return null;
+  }
+
+  function fillAllForms(driver) {
+    const profile = { ...(driver.profile || {}), email: driver.email || '' };
+    const documents = driver.documents || {};
+    const vehicle = driver.vehicle || {};
+    const route = driver.route || {};
+    const profileForms = ['#setupProfileForm', '#profileForm'];
+    const documentsForms = ['#setupDocumentsForm', '#documentsForm'];
+    const vehicleForms = ['#setupVehicleForm', '#vehicleForm'];
+    const routeForms = ['#setupRouteForm', '#routeForm'];
+
+    profileForms.forEach(selector => setForm($(selector), profile));
+    documentsForms.forEach(selector => setForm($(selector), documents));
+    vehicleForms.forEach(selector => setForm($(selector), vehicle));
+    routeForms.forEach(selector => setForm($(selector), {
+      ...route,
+      schools: (route.schools || []).join(', '),
+      stopsText: (route.stops || []).slice().sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
+        .map(stop => `${stop.name || ''} | ${stop.address || ''} | ${stop.pickupTime || ''}`).join('\n')
+    }));
+  }
+
+  function showFeedback(element, message, type = 'info') {
+    if (!element) return;
+    element.textContent = message;
+    element.className = `feedback-message show ${type}`;
+  }
+
+  function hideFeedback(element) {
+    if (!element) return;
+    element.textContent = '';
+    element.className = 'feedback-message';
   }
 
   function toast(message) {
-    const box = $('#toast');
-    box.textContent = message;
-    box.classList.add('show');
-    window.setTimeout(() => box.classList.remove('show'), 2600);
+    const element = $('#toast');
+    if (!element) return;
+    element.textContent = message;
+    element.classList.add('show');
+    window.clearTimeout(toast.timer);
+    toast.timer = window.setTimeout(() => element.classList.remove('show'), 3200);
   }
 
-  function value(form, name) {
-    return form.elements.namedItem(name)?.value?.trim() || '';
+  function initials(name) {
+    return String(name || 'Pemandu').trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase() || 'DR';
   }
 
-  function setForm(formId, data = {}) {
-    const form = document.getElementById(formId);
-    Object.entries(data).forEach(([key, val]) => {
-      const field = form.elements.namedItem(key);
-      if (!field) return;
-      if (field.type === 'date' && val) field.value = new Date(val).toISOString().slice(0, 10);
-      else field.value = val ?? '';
-    });
+  function setVisibleView(view) {
+    $('#loadingScreen').hidden = view !== 'loading';
+    $('#passwordGate').hidden = view !== 'password';
+    $('#onboardingView').hidden = view !== 'setup';
+    $('#driverApp').hidden = view !== 'dashboard';
+    state.setupMode = view === 'setup';
+    document.body.classList.toggle('setup-mode', view === 'setup');
   }
 
-  function setSectionStatus(id, complete) {
-    const badge = document.getElementById(`${id}Status`);
-    if (!badge) return;
-    badge.textContent = complete ? 'Lengkap' : 'Perlu kemas kini';
-    badge.classList.toggle('complete', complete);
+  function showLoginExpired() {
+    localStorage.removeItem(DRIVER_SESSION_KEY);
+    localStorage.removeItem(LAST_ACTIVITY_KEY);
+    window.location.replace('driver-login.html?reason=expired');
   }
 
-  function updateSummary() {
+  function showLoadError(message) {
+    setVisibleView('loading');
+    const card = $('#loadingScreen .state-card');
+    card.innerHTML = `<span class="state-mark">!</span><h1>Tidak dapat membuka akaun</h1><p>${escapeHtml(message)}</p><button class="primary-button retry-load" type="button">Cuba lagi</button><p class="load-help">Jika masalah berulang, hubungi pentadbir sistem.</p>`;
+    $('.retry-load', card).addEventListener('click', loadDriverState);
+  }
+
+  function showPasswordGate() {
+    setVisibleView('password');
+    const form = $('#driverPasswordForm');
+    if (form) form.reset();
+    hideFeedback($('#driverPasswordMessage'));
+  }
+
+  function showSetup() {
+    setVisibleView('setup');
     const driver = state.driver || {};
     const profile = driver.profile || {};
-    const name = profile.fullName || 'Pemandu';
-    $('#driverNameTop').textContent = name;
-    $('#driverNameWelcome').textContent = name;
-    $('#avatarInitials').textContent = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
-    $('#verificationStatus').textContent = ({ approved: 'Diluluskan', rejected: 'Perlu semakan', pending: 'Menunggu' })[driver.verificationStatus] || 'Menunggu';
-    $('#studentCount').textContent = state.students.filter((student) => student.active !== false).length;
-    const missing = new Set(state.missingSections);
-    setSectionStatus('profile', !missing.has('profile'));
-    setSectionStatus('documents', !missing.has('documents'));
-    setSectionStatus('vehicle', !missing.has('vehicle'));
-    setSectionStatus('route', !missing.has('route'));
-    const complete = state.missingSections.length === 0;
-    $('#completionStatus').textContent = complete ? 'Lengkap' : `${state.missingSections.length} bahagian`;
-    $('#completionHint').textContent = complete ? 'Anda boleh sahkan kemas kini' : 'Sila lengkapkan maklumat wajib';
-    $('#studentsStatus').textContent = `${state.students.length} pelajar`;
+    $('#setupDriverName').textContent = profile.fullName || 'Akaun pemandu';
+    $('#setupDriverEmail').textContent = driver.email || '';
+    $('#setupAvatar').textContent = initials(profile.fullName);
+    $('#setupGreeting').textContent = profile.fullName ? `Selamat datang, ${profile.fullName.split(' ')[0]}` : 'Pendaftaran pertama anda';
+    fillAllForms(driver);
+
+    let startIndex = steps.findIndex(step => state.missingSections.includes(step.key));
+    if (startIndex < 0) startIndex = 0; // Admin can request a review even when all fields are populated.
+    state.currentStep = startIndex;
+    renderSetupStep();
   }
 
-  function fillForms(driver) {
-    setForm('profileForm', driver.profile || {});
-    setForm('documentsForm', driver.documents || {});
-    setForm('vehicleForm', driver.vehicle || {});
-    const route = driver.route || {};
-    const routeForm = $('#routeForm');
-    setForm('routeForm', {
-      routeName: route.routeName,
-      schools: (route.schools || []).join(', '),
-      morningStart: route.morningStart,
-      afternoonStart: route.afternoonStart,
-      notes: route.notes,
-      stopsText: (route.stops || []).sort((a, b) => a.order - b.order).map((stop) => `${stop.name || ''} | ${stop.address || ''} | ${stop.pickupTime || ''}`).join('\n')
+  function renderSetupStep() {
+    const index = state.currentStep;
+    const progress = ((index + 1) / steps.length) * 100;
+    $('#setupProgressBar').style.width = `${progress}%`;
+    $('#setupProgressText').textContent = `Langkah ${index + 1} daripada ${steps.length}`;
+    $('#setupProgressPercent').textContent = `${Math.round(progress)}%`;
+    steps.forEach((step, stepIndex) => {
+      const button = $(`[data-setup-step="${stepIndex}"]`);
+      const form = $(step.form);
+      if (button) {
+        button.classList.toggle('active', stepIndex === index);
+        button.classList.toggle('done', stepIndex < index && !state.missingSections.includes(step.key));
+        button.disabled = stepIndex > index;
+        button.setAttribute('aria-current', stepIndex === index ? 'step' : 'false');
+      }
+      if (form) form.hidden = stepIndex !== index;
+    });
+    $('#setupPrevious').hidden = index === 0;
+    $('#setupContinue').hidden = index === steps.length - 1;
+    $('#setupSubmit').hidden = index !== steps.length - 1;
+    hideFeedback($('#setupMessage'));
+  }
+
+  function updateDashboardSummary() {
+    const driver = state.driver || {};
+    const name = driver.profile?.fullName || 'Pemandu';
+    $('#driverNameTop').textContent = name;
+    $('#driverNameWelcome').textContent = name;
+    $('#avatarInitials').textContent = initials(name);
+    $('#setupAvatar').textContent = initials(name);
+    const verification = String(driver.verificationStatus || 'pending').toLowerCase();
+    const verificationLabels = { approved: 'Diluluskan', rejected: 'Perlu pembetulan', pending: 'Menunggu semakan' };
+    $('#verificationStatus').textContent = verificationLabels[verification] || 'Menunggu semakan';
+    $('#welcomeStatusText').textContent = verification === 'approved' ? 'Pengesahan selesai' : 'Maklumat dihantar untuk semakan';
+    const activeStudents = state.students.filter(student => student.active !== false).length;
+    $('#studentCount').textContent = String(activeStudents);
+    $('#completionStatus').textContent = state.missingSections.length ? `${state.missingSections.length} bahagian` : 'Lengkap';
+    $('#completionHint').textContent = state.missingSections.length ? 'Semak maklumat yang belum lengkap' : 'Maklumat wajib telah lengkap';
+    $('#studentsStatus').textContent = `${state.students.length} pelajar`;
+    ['profile', 'documents', 'vehicle', 'route'].forEach(key => {
+      const badge = $(`#${key}Status`);
+      if (!badge) return;
+      const complete = !state.missingSections.includes(key);
+      badge.textContent = complete ? 'Lengkap' : 'Perlu dilengkapkan';
+      badge.classList.toggle('complete', complete);
     });
   }
 
   function renderStudents(students) {
     const tbody = $('#studentsTable');
     const attendance = $('#attendanceList');
+    if (!tbody || !attendance) return;
     if (!students.length) {
-      tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Tiada pelajar ditugaskan buat masa ini.</td></tr>';
-      attendance.innerHTML = '<p class="muted">Senarai pelajar akan dipaparkan selepas ditugaskan oleh admin.</p>';
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Belum ada pelajar ditugaskan oleh pentadbir.</td></tr>';
+      attendance.innerHTML = '<p class="empty-state">Senarai pelajar akan muncul selepas pentadbir membuat tugasan.</p>';
       return;
     }
-    tbody.innerHTML = students.map((s) => `<tr><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.school || '—')}</td><td>${escapeHtml(s.pickupAddress || '—')}</td><td>${escapeHtml(s.guardianName || '—')}</td><td>${escapeHtml(s.guardianPhone || '—')}</td></tr>`).join('');
-    attendance.innerHTML = students.filter((s) => s.active !== false).map((s) => `
-      <label class="attendance-row"><span>${escapeHtml(s.name)} <small>· ${escapeHtml(s.school || 'Sekolah tidak dinyatakan')}</small></span>
-        <select data-student-id="${escapeHtml(s.studentId)}" aria-label="Status ${escapeHtml(s.name)}">
-          <option value="not-boarded">Belum naik</option><option value="boarded">Sudah naik</option><option value="dropped-off">Sudah turun</option><option value="absent">Tidak hadir</option>
-        </select>
-      </label>`).join('');
+    tbody.innerHTML = students.map(student => `<tr><td><strong>${escapeHtml(student.name)}</strong></td><td>${escapeHtml(student.school || '—')}</td><td>${escapeHtml(student.pickupAddress || '—')}</td><td>${escapeHtml(student.guardianName || '—')}</td><td>${escapeHtml(student.guardianPhone || '—')}</td></tr>`).join('');
+    attendance.innerHTML = students.filter(student => student.active !== false).map(student => `
+      <label class="attendance-row"><span><strong>${escapeHtml(student.name)}</strong><small>${escapeHtml(student.school || 'Sekolah tidak dinyatakan')}</small></span>
+      <select data-student-id="${escapeHtml(student.studentId)}" aria-label="Status ${escapeHtml(student.name)}">
+        <option value="not-boarded">Belum naik</option><option value="boarded">Sudah naik</option><option value="dropped-off">Sudah turun</option><option value="absent">Tidak hadir</option>
+      </select></label>`).join('') || '<p class="empty-state">Tiada pelajar aktif untuk direkodkan.</p>';
   }
 
-  function escapeHtml(input) {
-    return String(input ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  function loadReport(report) {
+    if (!report) return;
+    const form = $('#operationsForm');
+    if (!form) return;
+    form.elements.tripStatus.value = report.tripStatus || 'not-started';
+    form.elements.note.value = report.note || '';
+    form.elements.vehicleIssue.value = report.vehicleIssue || '';
+    (report.attendance || []).forEach(entry => {
+      const select = $$('[data-student-id]').find(node => node.dataset.studentId === String(entry.studentId));
+      if (select) select.value = entry.status;
+    });
   }
 
-  function showReminder(show) {
-    const modal = $('#updateModal');
-    if (!show) return;
-    const missing = state.missingSections.length ? state.missingSections : Object.keys(sectionNames);
-    $('#reminderList').innerHTML = missing.map((keyName) => {
-      const item = sectionNames[keyName];
-      if (!item) return '';
-      return `<div class="reminder-item"><span class="item-icon">${item[1]}</span><span>${item[0]}</span><span class="item-state">PERLU DISEMAK</span></div>`;
-    }).join('') || '<div class="reminder-item"><span class="item-icon">🔔</span><span>Admin meminta anda menyemak semula semua maklumat.</span></div>';
-    modal.classList.add('show');
-    modal.setAttribute('aria-hidden', 'false');
-  }
-
-  function dismissReminder() {
-    $('#updateModal').classList.remove('show');
-    $('#updateModal').setAttribute('aria-hidden', 'true');
-    sessionStorage.setItem('mutahusDriverReminderDismissed', '1');
-  }
-
-  function showPasswordChangeModal() {
-    const modal = $('#driverPasswordModal');
-    if (!modal) return;
-    modal.classList.add('show');
-    modal.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('driver-password-required');
-  }
-
-  function hidePasswordChangeModal() {
-    const modal = $('#driverPasswordModal');
-    if (!modal) return;
-    modal.classList.remove('show');
-    modal.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('driver-password-required');
-  }
-
-  const passwordForm = $('#driverPasswordForm');
-  passwordForm?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const oldPassword = form.elements.oldPassword.value;
-    const newPassword = form.elements.newPassword.value;
-    const confirmPassword = form.elements.confirmPassword.value;
-    const message = $('#driverPasswordMessage');
-    const button = form.querySelector('button[type="submit"]');
-    if (newPassword.length < 12 || newPassword.length > 128) { message.textContent = 'Kata laluan baharu mesti antara 12 hingga 128 aksara.'; return; }
-    if (newPassword !== confirmPassword) { message.textContent = 'Pengesahan kata laluan tidak sepadan.'; return; }
-    button.disabled = true; message.textContent = 'Menyimpan kata laluan…';
+  async function loadDriverState() {
+    setVisibleView('loading');
     try {
-      const result = await api('/change-password', { method: 'POST', body: JSON.stringify({ oldPassword, newPassword }) });
-      form.reset(); message.textContent = ''; hidePasswordChangeModal(); toast(result.message || 'Kata laluan berjaya ditukar.'); await refreshData();
-    } catch (error) { message.textContent = error.message; }
-    finally { button.disabled = false; }
-  });
+      const result = await request('me');
+      state.driver = result.driver || {};
+      state.missingSections = Array.isArray(result.missingSections) ? result.missingSections : [];
+      state.students = Array.isArray(state.driver.assignedStudents) ? state.driver.assignedStudents : [];
+      fillAllForms(state.driver);
 
-  async function refreshData() {
-    const result = await api('/me');
-    state.driver = result.driver;
-    state.missingSections = result.missingSections || [];
-    state.students = (result.driver && result.driver.assignedStudents) || [];
-    if (result.driver?.mustChangePassword) {
-      showPasswordChangeModal();
-      return;
-    }
-    hidePasswordChangeModal();
-    fillForms(result.driver || {});
-    renderStudents(state.students);
-    updateSummary();
-    showReminder(result.showUpdateReminder);
-    try {
-      const daily = await api('/operations/today');
-      if (daily.report) {
-        const form = $('#operationsForm');
-        form.elements.tripStatus.value = daily.report.tripStatus || 'not-started';
-        form.elements.note.value = daily.report.note || '';
-        form.elements.vehicleIssue.value = daily.report.vehicleIssue || '';
-        (daily.report.attendance || []).forEach((entry) => {
-          const select = attendanceSelect(entry.studentId);
-          if (select) select.value = entry.status;
-        });
+      if (state.driver.mustChangePassword) {
+        showPasswordGate();
+        return;
       }
-    } catch (error) { console.warn('Daily report could not be loaded:', error.message); }
-  }
+      if (state.missingSections.length || state.driver.updateRequired) {
+        showSetup();
+        return;
+      }
 
-  function attendanceSelect(studentId) {
-    return [...document.querySelectorAll('[data-student-id]')].find((element) => element.dataset.studentId === String(studentId));
-  }
-
-  async function saveForm(formId, endpoint, payload, successMessage) {
-    const button = document.querySelector(`#${formId} button[type="submit"]`);
-    button.disabled = true;
-    try {
-      const result = await api(endpoint, { method: 'PATCH', body: JSON.stringify(payload) });
-      state.driver = result.driver;
-      state.missingSections = result.missingSections || [];
-      updateSummary();
-      showMessage(successMessage, 'success');
-      toast('Maklumat berjaya disimpan');
-      // Keep the reminder active until the driver explicitly confirms completion.
+      setVisibleView('dashboard');
+      updateDashboardSummary();
+      renderStudents(state.students);
+      try {
+        const report = await request('operations-today');
+        loadReport(report.report);
+      } catch (error) {
+        if (error.status === 401) { showLoginExpired(); return; }
+        // Dashboard can still be used when there is no report for today.
+        console.warn('Daily report not loaded:', error.message);
+      }
     } catch (error) {
-      showMessage(error.message, 'error');
+      if (error.status === 401) { showLoginExpired(); return; }
+      showLoadError(error.message || 'Tidak dapat memuatkan maklumat pemandu.');
+    }
+  }
+
+  async function saveSetupStep() {
+    const step = steps[state.currentStep];
+    const form = $(step.form);
+    if (!form.reportValidity()) return;
+    const button = state.currentStep === steps.length - 1 ? $('#setupSubmit') : $('#setupContinue');
+    const originalText = button.innerHTML;
+    const payload = payloadFor(step.key, form);
+    const validation = validateSetupPayload(step.key, form, payload);
+    if (validation) {
+      showFeedback($('#setupMessage'), validation.message, 'error');
+      validation.field?.focus();
+      return;
+    }
+    button.disabled = true;
+    button.textContent = 'Menyimpan…';
+    hideFeedback($('#setupMessage'));
+    try {
+      const result = await request(step.action, 'PATCH', payload);
+      state.driver = result.driver || state.driver;
+      state.missingSections = Array.isArray(result.missingSections) ? result.missingSections : [];
+      fillAllForms(state.driver);
+      const stillMissing = state.missingSections.includes(step.key);
+      if (stillMissing) {
+        showFeedback($('#setupMessage'), 'Maklumat bahagian ini masih belum lengkap. Semak ruangan wajib dan cuba lagi.', 'error');
+        return;
+      }
+      if (state.currentStep < steps.length - 1) {
+        state.currentStep += 1;
+        renderSetupStep();
+        toast('Maklumat disimpan. Teruskan ke langkah seterusnya.');
+        return;
+      }
+
+      if (state.missingSections.length) {
+        const firstMissing = steps.findIndex(item => state.missingSections.includes(item.key));
+        state.currentStep = firstMissing >= 0 ? firstMissing : 0;
+        renderSetupStep();
+        showFeedback($('#setupMessage'), 'Ada maklumat yang masih belum lengkap. Sila semak langkah yang ditandakan.', 'error');
+        return;
+      }
+
+      button.textContent = 'Menghantar pendaftaran…';
+      const completed = await request('complete-update', 'POST', {});
+      state.driver = completed.driver || state.driver;
+      state.missingSections = completed.missingSections || [];
+      if (state.missingSections.length || state.driver.updateRequired) {
+        showFeedback($('#setupMessage'), 'Pendaftaran belum dapat disahkan. Sila semak semula maklumat anda.', 'error');
+        return;
+      }
+      toast('Pendaftaran berjaya dihantar. Selamat datang ke Driver Dashboard.');
+      await loadDriverState();
+    } catch (error) {
+      if (error.status === 401) { showLoginExpired(); return; }
+      showFeedback($('#setupMessage'), error.message || 'Maklumat tidak dapat disimpan. Cuba lagi.', 'error');
     } finally {
       button.disabled = false;
+      button.innerHTML = originalText;
     }
   }
 
-  $('#profileForm').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const payload = Object.fromEntries(['fullName','phone','address','emergencyContactName','emergencyContactPhone','photoUrl'].map((key) => [key, value(form, key)]));
-    saveForm('profileForm', '/profile', payload, 'Profil pemandu berjaya dikemas kini.');
-  });
-
-  $('#documentsForm').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const payload = Object.fromEntries(['licenseNumber','licenseClass','licenseExpiry','licenseFileUrl','identityDocumentUrl','otherDocumentUrl'].map((key) => [key, value(form, key)]));
-    saveForm('documentsForm', '/documents', payload, 'Dokumen pemandu berjaya dikemas kini.');
-  });
-
-  $('#vehicleForm').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const payload = Object.fromEntries(['plateNumber','makeModel','capacity','roadTaxExpiry','insuranceExpiry','roadTaxFileUrl','insuranceFileUrl'].map((key) => [key, value(form, key)]));
-    saveForm('vehicleForm', '/vehicle', payload, 'Maklumat van berjaya dikemas kini.');
-  });
-
-  $('#routeForm').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const stops = value(form, 'stopsText').split('\n').map((line, index) => {
-      const [name = '', address = '', pickupTime = ''] = line.split('|').map((part) => part.trim());
-      return { name, address, pickupTime, order: index + 1 };
-    }).filter((stop) => stop.name || stop.address);
-    const payload = {
-      routeName: value(form, 'routeName'),
-      schools: value(form, 'schools').split(',').map((school) => school.trim()).filter(Boolean),
-      morningStart: value(form, 'morningStart'),
-      afternoonStart: value(form, 'afternoonStart'),
-      notes: value(form, 'notes'),
-      stops
-    };
-    saveForm('routeForm', '/route', payload, 'Laluan dan jadual berjaya dikemas kini.');
-  });
-
-  $('#operationsForm').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const attendance = [...document.querySelectorAll('[data-student-id]')].map((select) => ({ studentId: select.dataset.studentId, status: select.value }));
-    const payload = { tripStatus: value(form, 'tripStatus'), note: value(form, 'note'), vehicleIssue: value(form, 'vehicleIssue'), attendance };
+  async function saveDashboardForm(formId, action, key) {
+    const form = $(`#${formId}`);
+    if (!form.reportValidity()) return;
     const button = form.querySelector('button[type="submit"]');
+    const original = button.textContent;
     button.disabled = true;
+    button.textContent = 'Menyimpan…';
     try {
-      await api('/operations/today', { method: 'PUT', body: JSON.stringify(payload) });
-      showMessage('Laporan operasi harian berjaya disimpan.', 'success');
-      toast('Laporan harian disimpan');
-    } catch (error) { showMessage(error.message, 'error'); }
-    finally { button.disabled = false; }
-  });
-
-  $('#closeReminder').addEventListener('click', dismissReminder);
-  $('#remindLater').addEventListener('click', dismissReminder);
-  $('#goUpdate').addEventListener('click', () => {
-    dismissReminder();
-    const firstMissing = state.missingSections[0];
-    const target = firstMissing && sectionNames[firstMissing] ? sectionNames[firstMissing][2] : '#profile';
-    document.querySelector(target).scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-  $('#updateModal').addEventListener('click', (event) => { if (event.target.id === 'updateModal') dismissReminder(); });
-
-  // The driver must explicitly confirm after all required sections have been completed.
-  const completionButton = document.createElement('button');
-  completionButton.className = 'button primary';
-  completionButton.type = 'button';
-  completionButton.textContent = 'Saya telah selesai mengemas kini semua maklumat';
-  completionButton.style.cssText = 'display:block;margin:0 auto 18px;max-width:100%;';
-  completionButton.addEventListener('click', async () => {
-    try {
-      const result = await api('/complete-update', { method: 'POST', body: JSON.stringify({}) });
-      state.driver = result.driver;
+      const result = await request(action, 'PATCH', payloadFor(key, form));
+      state.driver = result.driver || state.driver;
       state.missingSections = result.missingSections || [];
-      updateSummary();
-      dismissReminder();
-      sessionStorage.removeItem('mutahusDriverReminderDismissed');
-      showMessage('Terima kasih. Kemas kini anda telah direkodkan.', 'success');
+      state.students = state.driver.assignedStudents || state.students;
+      fillAllForms(state.driver);
+      if (state.missingSections.length || state.driver.updateRequired) {
+        toast('Lengkapkan semula maklumat yang diminta oleh pentadbir.');
+        showSetup();
+        return;
+      }
+      updateDashboardSummary();
+      showFeedback($('#pageMessage'), 'Maklumat berjaya disimpan.', 'success');
+      toast('Maklumat berjaya disimpan.');
     } catch (error) {
-      showMessage(error.payload?.missingSections ? `Masih belum lengkap: ${error.payload.missingSections.join(', ')}` : error.message, 'error');
-      toast('Sila lengkapkan semua bahagian wajib dahulu');
+      if (error.status === 401) { showLoginExpired(); return; }
+      if (error.code === 'DRIVER_SETUP_REQUIRED') { await loadDriverState(); return; }
+      showFeedback($('#pageMessage'), error.message || 'Maklumat tidak dapat disimpan.', 'error');
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
     }
-  });
-  $('#operations').after(completionButton);
+  }
 
-  const DRIVER_LAST_ACTIVITY = 'muthaqus_driver_last_activity';
-  const DRIVER_SESSION_KEY = 'vansystem_current_driver';
-  const INACTIVITY_LIMIT = 15 * 60 * 1000;
-  let activityTimer = null;
-  function noteDriverActivity() { localStorage.setItem(DRIVER_LAST_ACTIVITY, String(Date.now())); }
+  function bindForms() {
+    const dashboardForms = [
+      ['profileForm', 'profile', 'profile'],
+      ['documentsForm', 'documents', 'documents'],
+      ['vehicleForm', 'vehicle', 'vehicle'],
+      ['routeForm', 'route', 'route']
+    ];
+    dashboardForms.forEach(([formId, action, key]) => {
+      const form = $(`#${formId}`);
+      form?.addEventListener('submit', event => {
+        event.preventDefault();
+        saveDashboardForm(formId, action, key);
+      });
+    });
+
+    $('#operationsForm')?.addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      const attendance = $$('[data-student-id]').map(select => ({ studentId: select.dataset.studentId, status: select.value }));
+      const payload = {
+        tripStatus: form.elements.tripStatus.value,
+        note: form.elements.note.value.trim(),
+        vehicleIssue: form.elements.vehicleIssue.value.trim(),
+        attendance
+      };
+      button.disabled = true;
+      const original = button.textContent;
+      button.textContent = 'Menyimpan…';
+      try {
+        const result = await request('operations-today', 'PUT', payload);
+        showFeedback($('#pageMessage'), result.message || 'Laporan harian berjaya disimpan.', 'success');
+        toast('Laporan harian disimpan.');
+      } catch (error) {
+        if (error.status === 401) { showLoginExpired(); return; }
+        if (error.code === 'DRIVER_SETUP_REQUIRED') { await loadDriverState(); return; }
+        showFeedback($('#pageMessage'), error.message, 'error');
+      } finally {
+        button.disabled = false;
+        button.textContent = original;
+      }
+    });
+  }
+
+  function bindNavigation() {
+    $$('.driver-nav a').forEach(link => link.addEventListener('click', () => {
+      $$('.driver-nav a').forEach(item => item.classList.toggle('active', item === link));
+    }));
+    $('#driverLogout')?.addEventListener('click', logoutDriver);
+    $('#driverLogoutMobile')?.addEventListener('click', logoutDriver);
+    $('#setupLogout')?.addEventListener('click', logoutDriver);
+    $('#passwordGateLogout')?.addEventListener('click', logoutDriver);
+  }
+
+  function noteActivity() {
+    localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+  }
+
   async function logoutDriver() {
-    localStorage.removeItem(DRIVER_SESSION_KEY); localStorage.removeItem(DRIVER_LAST_ACTIVITY);
-    try { await fetch('/api/logout', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:'{}', keepalive:true }); } catch (_) {}
+    localStorage.removeItem(DRIVER_SESSION_KEY);
+    localStorage.removeItem(LAST_ACTIVITY_KEY);
+    try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}', keepalive: true }); } catch (_) { /* redirect regardless */ }
     window.location.replace('driver-login.html');
   }
-  $('#driverLogout').addEventListener('click', logoutDriver);
-  ['pointerdown','keydown','touchstart','scroll'].forEach(type => window.addEventListener(type, noteDriverActivity, { passive:true }));
-  if (!localStorage.getItem(DRIVER_LAST_ACTIVITY)) noteDriverActivity();
-  activityTimer = window.setInterval(() => {
-    const last = Number(localStorage.getItem(DRIVER_LAST_ACTIVITY) || 0);
-    if (!last || Date.now() - last >= INACTIVITY_LIMIT) logoutDriver();
-  }, 15000);
-  refreshData().catch((error) => {
-    if (error.status === 401) {
-      localStorage.removeItem(DRIVER_SESSION_KEY);
-      localStorage.removeItem(DRIVER_LAST_ACTIVITY);
-      window.location.replace('driver-login.html?reason=expired');
-      return;
-    }
-    // Permission/validation failures are not proof that the login session expired.
-    showMessage(error.message || 'Tidak dapat memuatkan maklumat pemandu.', 'error');
-  });
+
+  function bindSetup() {
+    $('#setupPrevious')?.addEventListener('click', () => {
+      if (state.currentStep > 0) { state.currentStep -= 1; renderSetupStep(); }
+    });
+    $('#setupContinue')?.addEventListener('click', saveSetupStep);
+    $('#setupSubmit')?.addEventListener('click', saveSetupStep);
+    $$('[data-setup-step]').forEach(button => button.addEventListener('click', () => {
+      const target = Number(button.dataset.setupStep);
+      if (Number.isInteger(target) && target >= 0 && target < steps.length) {
+        state.currentStep = target;
+        renderSetupStep();
+      }
+    }));
+  }
+
+  function bindPasswordGate() {
+    $('#driverPasswordForm')?.addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const newPassword = form.elements.newPassword.value;
+      const confirmPassword = form.elements.confirmPassword.value;
+      const message = $('#driverPasswordMessage');
+      const button = form.querySelector('button[type="submit"]');
+      if (newPassword.length < 12 || newPassword.length > 128 || new TextEncoder().encode(newPassword).length > 72) {
+        showFeedback(message, 'Kata laluan baharu mesti sekurang-kurangnya 12 aksara dan tidak melebihi 72 bait UTF-8.', 'error');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        showFeedback(message, 'Pengesahan kata laluan tidak sepadan.', 'error');
+        return;
+      }
+      button.disabled = true;
+      button.textContent = 'Menyimpan…';
+      try {
+        const result = await request('change-password', 'POST', { oldPassword: form.elements.oldPassword.value, newPassword });
+        form.reset();
+        toast(result.message || 'Kata laluan berjaya ditukar.');
+        await loadDriverState();
+      } catch (error) {
+        // A wrong current password is a form error, not an expired login session.
+        if (error.status === 401 && /sesi|session/i.test(error.message)) { showLoginExpired(); return; }
+        showFeedback(message, error.message, 'error');
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Simpan kata laluan';
+      }
+    });
+  }
+
+  function startInactivityGuard() {
+    noteActivity();
+    ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(type => window.addEventListener(type, noteActivity, { passive: true }));
+    state.activityTimer = window.setInterval(() => {
+      const last = Number(localStorage.getItem(LAST_ACTIVITY_KEY) || 0);
+      if (last && Date.now() - last >= INACTIVITY_LIMIT) logoutDriver();
+    }, 15000);
+  }
+
+  bindForms();
+  bindNavigation();
+  bindSetup();
+  bindPasswordGate();
+  startInactivityGuard();
+  loadDriverState();
 })();

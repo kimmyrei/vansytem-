@@ -1,15 +1,80 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ms">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#143f73"><title>Driver Login | MUTHAQUS GLOBAL ENTERPRISE</title><link rel="stylesheet" href="./style.css"></head>
-<body class="driver-login-page">
-<header class="top-taskbar"><a href="index.html" class="brand-block"><span class="brand-icon">🚐</span><div><strong>Mutahus Global</strong><small>School Van Service</small></div></a><nav class="taskbar-links"><a href="index.html">Home</a><a href="parent-login.html">Parent Login</a><a href="admin-login.html" class="admin-pill">Admin Login</a></nav></header>
-<main class="auth-page-pro">
-  <section class="auth-info-panel"><div class="badge-pro">DRIVER PORTAL</div><h1>Driver Operations & Updates</h1><p>Log masuk untuk menyemak maklumat van, laluan, pelajar dan laporan perjalanan harian.</p><div class="info-grid-pro"><div>👤 Driver profile</div><div>📄 Documents</div><div>🚐 Vehicle details</div><div>🗺️ Routes & schedule</div><div>🎒 Student assignment</div><div>✅ Daily attendance</div></div></section>
-  <section class="auth-card-pro"><div class="form-header"><div class="form-icon">🧑‍✈️</div><h1>Driver Login</h1><p>Use the email and temporary password supplied by the administrator.</p></div>
-    <form id="driverLoginForm"><label for="driverEmail">Email address</label><input id="driverEmail" type="email" autocomplete="username" maxlength="160" required placeholder="driver@email.com"><label for="driverPassword">Password</label><input id="driverPassword" type="password" autocomplete="current-password" maxlength="128" required placeholder="Enter your password"><button class="btn btn-primary-pro full-btn" type="submit" id="driverLoginButton">Log in securely</button></form>
-    <p id="driverLoginMessage" class="driver-login-message" role="status" aria-live="polite"></p>
-    <div class="auth-extra-actions"><a href="index.html" class="btn btn-light-pro">Back to Website</a></div>
-  </section>
-</main>
-<script src="driver-login.js" defer></script>
-</body></html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#103b63">
+  <title>Log Masuk Pemandu | Muthaqus Global</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body.driver-auth-clean{min-height:100vh;background:radial-gradient(circle at 10% 10%,#e6f3fb 0,transparent 30%),linear-gradient(135deg,#f5f8fc,#eaf2f9)}
+    .driver-auth-clean .driver-auth-top{width:min(1160px,calc(100% - 36px));min-height:78px;margin:auto;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dce8f0}
+    .driver-auth-clean .driver-auth-brand{display:flex;align-items:center;gap:11px;color:#173b58;text-decoration:none}
+    .driver-auth-clean .driver-auth-mark{display:grid;place-items:center;width:43px;height:43px;border-radius:14px;background:linear-gradient(140deg,#2d91cc,#103b63);color:white;font-weight:900;font-size:19px}
+    .driver-auth-clean .driver-auth-brand strong{display:block;font-size:12px;letter-spacing:1.2px}
+    .driver-auth-clean .driver-auth-brand small{display:block;margin-top:3px;color:#7890a3;font-size:9px;letter-spacing:1.7px}
+    .driver-auth-clean .driver-auth-links{display:flex;gap:8px;flex-wrap:wrap}
+    .driver-auth-clean .driver-auth-links a{padding:9px 12px;border-radius:9px;color:#49677f;text-decoration:none;font-size:11px;font-weight:800}
+    .driver-auth-clean .driver-auth-links a:hover{background:#e2eef6}
+    .driver-auth-clean .driver-auth-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(330px,.8fr);gap:28px;align-items:center;width:min(1080px,calc(100% - 36px));margin:48px auto}
+    .driver-auth-clean .driver-auth-intro{padding:25px 15px}
+    .driver-auth-clean .driver-auth-kicker{color:#397ba7;font-size:10px;font-weight:900;letter-spacing:1.8px}
+    .driver-auth-clean .driver-auth-intro h1{max-width:560px;margin:12px 0;color:#163b58;font-size:clamp(30px,4vw,45px);line-height:1.07;letter-spacing:-1.7px}
+    .driver-auth-clean .driver-auth-intro>p{max-width:530px;color:#6d8293;font-size:13px;line-height:1.8}
+    .driver-auth-clean .driver-auth-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:24px}
+    .driver-auth-clean .driver-auth-step{padding:14px;border:1px solid #deebf3;border-radius:13px;background:rgba(255,255,255,.74);color:#45647b;font-size:11px;font-weight:800}
+    .driver-auth-clean .driver-auth-step span{display:block;margin-bottom:6px;font-size:17px}
+    .driver-auth-clean .driver-auth-card{padding:30px;border:1px solid #e0eaf1;border-radius:22px;background:white;box-shadow:0 18px 50px rgba(16,59,99,.1)}
+    .driver-auth-clean .driver-auth-card h2{margin:4px 0 6px;color:#173b58;font-size:24px;letter-spacing:-.7px}
+    .driver-auth-clean .driver-auth-card>p{margin:0 0 21px;color:#8293a1;font-size:11px;line-height:1.7}
+    .driver-auth-clean #driverLoginForm{display:grid;gap:9px}
+    .driver-auth-clean #driverLoginForm label{margin-top:7px;color:#405e74;font-size:11px;font-weight:800}
+    .driver-auth-clean #driverLoginForm input{width:100%;min-height:46px;padding:11px 13px;border:1px solid #dce6ee;border-radius:11px;background:#fbfdff;color:#173b58;font:inherit;font-size:12px;outline:none}
+    .driver-auth-clean #driverLoginForm input:focus{border-color:#65a7d0;box-shadow:0 0 0 4px rgba(44,137,193,.11)}
+    .driver-auth-clean #driverLoginButton{width:100%;min-height:47px;margin-top:13px;border:0;border-radius:11px;background:linear-gradient(110deg,#227eb8,#124f7e);color:white;font-weight:900;cursor:pointer}
+    .driver-auth-clean #driverLoginButton:disabled{opacity:.6;cursor:wait}
+    .driver-auth-clean .driver-first-login-note{margin-top:18px;padding:13px;border:1px solid #dcecf4;border-radius:12px;background:#f3f9fc;color:#5f7b8e;font-size:10px;line-height:1.7}
+    .driver-auth-clean .driver-first-login-note strong{color:#315b76}
+    .driver-auth-clean .driver-login-message{display:none;margin:12px 0 0;font-size:11px;line-height:1.6}
+    .driver-auth-clean .driver-login-message.show{display:block}
+    .driver-auth-clean .driver-login-message.error{color:#a23636}
+    .driver-auth-clean .driver-login-message.success{color:#16714e}
+    @media(max-width:760px){.driver-auth-clean .driver-auth-layout{grid-template-columns:1fr;width:min(560px,calc(100% - 24px));margin:23px auto}.driver-auth-clean .driver-auth-intro{padding:10px 3px}.driver-auth-clean .driver-auth-intro h1{font-size:32px}.driver-auth-clean .driver-auth-card{padding:23px 19px}.driver-auth-clean .driver-auth-top{width:calc(100% - 24px);min-height:68px}.driver-auth-clean .driver-auth-links a{padding:8px;font-size:10px}}
+    @media(max-width:420px){.driver-auth-clean .driver-auth-brand strong{font-size:10px}.driver-auth-clean .driver-auth-brand small{font-size:8px}.driver-auth-clean .driver-auth-links{gap:0}.driver-auth-clean .driver-auth-links a{font-size:9px;padding:7px}.driver-auth-clean .driver-auth-steps{gap:7px}.driver-auth-clean .driver-auth-step{padding:11px;font-size:10px}}
+  </style>
+</head>
+<body class="driver-auth-clean">
+  <header class="driver-auth-top">
+    <a href="index.html" class="driver-auth-brand"><span class="driver-auth-mark">M</span><span><strong>MUTHAQUS GLOBAL</strong><small>TRANSPORT SERVICES</small></span></a>
+    <nav class="driver-auth-links" aria-label="Navigasi"><a href="index.html">Laman utama</a><a href="parent-login.html">Parent Login</a><a href="admin-login.html">Admin Login</a></nav>
+  </header>
+  <main class="driver-auth-layout">
+    <section class="driver-auth-intro">
+      <span class="driver-auth-kicker">PORTAL PEMANDU</span>
+      <h1>Selamat datang ke ruang kerja pemandu.</h1>
+      <p>Log masuk menggunakan e-mel dan kata laluan sementara yang diberikan oleh pentadbir. Untuk log masuk kali pertama, anda perlu menukar kata laluan dan melengkapkan pendaftaran sebelum Dashboard dibuka.</p>
+      <div class="driver-auth-steps">
+        <div class="driver-auth-step"><span>👤</span>Maklumat diri & kontak kecemasan</div>
+        <div class="driver-auth-step"><span>🪪</span>Butiran lesen memandu</div>
+        <div class="driver-auth-step"><span>🚐</span>Maklumat van & dokumen</div>
+        <div class="driver-auth-step"><span>🗺️</span>Laluan, sekolah & hentian</div>
+      </div>
+    </section>
+    <section class="driver-auth-card">
+      <span class="driver-auth-kicker">AKSES AKAUN</span>
+      <h2>Log masuk pemandu</h2>
+      <p>Gunakan maklumat akaun yang disediakan oleh pihak pengurusan Mutahus Global.</p>
+      <form id="driverLoginForm">
+        <label for="driverEmail">Alamat e-mel</label>
+        <input id="driverEmail" type="email" autocomplete="username" maxlength="160" required placeholder="nama@email.com">
+        <label for="driverPassword">Kata laluan</label>
+        <input id="driverPassword" type="password" autocomplete="current-password" maxlength="128" required placeholder="Masukkan kata laluan">
+        <button type="submit" id="driverLoginButton">Log masuk dengan selamat</button>
+      </form>
+      <p id="driverLoginMessage" class="driver-login-message" role="status" aria-live="polite"></p>
+      <div class="driver-first-login-note"><strong>Belum mempunyai akaun?</strong> Akaun pemandu perlu dicipta oleh Admin terlebih dahulu. Hubungi pihak pengurusan untuk mendapatkan e-mel dan kata laluan sementara. Pendaftaran profil dibuat selepas log masuk pertama.</div>
+    </section>
+  </main>
+  <script src="driver-login.js" defer></script>
+</body>
+</html>
