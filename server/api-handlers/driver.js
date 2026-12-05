@@ -19,15 +19,12 @@ function isValidFutureOrToday(value) {
 }
 
 function missingSections(driver) {
-  const p = driver.profile || {}, d = driver.documents || {}, v = driver.vehicle || {}, r = driver.route || {};
+  const p = driver.profile || {}, d = driver.documents || {};
   const missing = [];
   if (!p.fullName || !p.phone || !p.address || !p.emergencyContactName || !p.emergencyContactPhone) missing.push('profile');
   // A private document-storage upload endpoint is not part of the current deployment.
   // Do not block first-time registration on a public file URL; verify the license details first.
   if (!d.licenseNumber || !d.licenseClass || !isValidFutureOrToday(d.licenseExpiry)) missing.push('documents');
-  const capacity = Number(v.capacity);
-  if (!v.plateNumber || !Number.isInteger(capacity) || capacity < 1 || capacity > 100 || !isValidFutureOrToday(v.roadTaxExpiry) || !isValidFutureOrToday(v.insuranceExpiry)) missing.push('vehicle');
-  if (!r.routeName || !Array.isArray(r.stops) || !r.stops.some(stop => stop.name && stop.address)) missing.push('route');
   return missing;
 }
 
@@ -123,7 +120,7 @@ module.exports = async function handler(req, res) {
     // Existing PATCH actions are reused; no new endpoint or Serverless Function
     // is introduced by this onboarding gate.
     const onboardingPending = missingSections(driver).length > 0 || Boolean(driver.updateRequired);
-    const allowedDuringOnboarding = new Set(['profile', 'documents', 'vehicle', 'route', 'complete-update']);
+    const allowedDuringOnboarding = new Set(['profile', 'documents', 'complete-update']);
     if (onboardingPending && !allowedDuringOnboarding.has(action)) {
       return res.status(403).json({
         success: false,
@@ -139,13 +136,11 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ success: true, reportDate: date, report });
     }
 
-    if (req.method === 'PATCH' && ['profile', 'documents', 'vehicle', 'route'].includes(action)) {
+    if (req.method === 'PATCH' && ['profile', 'documents'].includes(action)) {
       const body = req.body || {};
       const allowed = {
         profile: ['fullName', 'phone', 'address', 'emergencyContactName', 'emergencyContactPhone', 'photoUrl'],
-        documents: ['licenseNumber', 'licenseClass', 'licenseFileUrl', 'identityDocumentUrl', 'otherDocumentUrl'],
-        vehicle: ['plateNumber', 'makeModel', 'roadTaxFileUrl', 'insuranceFileUrl'],
-        route: ['routeName', 'morningStart', 'afternoonStart', 'notes']
+        documents: ['licenseNumber', 'licenseClass', 'licenseFileUrl', 'identityDocumentUrl', 'otherDocumentUrl']
       }[action];
       const section = { ...(driver[action] || {}) };
       for (const field of allowed) {
@@ -158,28 +153,6 @@ module.exports = async function handler(req, res) {
         const date = body.licenseExpiry ? new Date(`${body.licenseExpiry}T00:00:00.000Z`) : null;
         if (date && (Number.isNaN(date.getTime()) || !/^\d{4}-\d{2}-\d{2}$/.test(String(body.licenseExpiry)))) return res.status(400).json({ success: false, message: 'Tarikh lesen tidak sah.' });
         section.licenseExpiry = date;
-      }
-      if (action === 'vehicle') {
-        if (body.capacity !== undefined) {
-          const capacity = Number(body.capacity);
-          if (!Number.isInteger(capacity) || capacity < 1 || capacity > 100) return res.status(400).json({ success: false, message: 'Kapasiti van mesti antara 1 hingga 100.' });
-          section.capacity = capacity;
-        }
-        for (const field of ['roadTaxExpiry', 'insuranceExpiry']) if (body[field] !== undefined) {
-          const date = body[field] ? new Date(`${body[field]}T00:00:00.000Z`) : null;
-          if (date && (Number.isNaN(date.getTime()) || !/^\d{4}-\d{2}-\d{2}$/.test(String(body[field])))) return res.status(400).json({ success: false, message: 'Tarikh dokumen kenderaan tidak sah.' });
-          section[field] = date;
-        }
-      }
-      if (action === 'route') {
-        if (body.schools !== undefined) {
-          if (!Array.isArray(body.schools)) return res.status(400).json({ success: false, message: 'Sekolah mesti dihantar sebagai senarai.' });
-          section.schools = body.schools.slice(0, 20).map(x => clean(x, 150)).filter(Boolean);
-        }
-        if (body.stops !== undefined) {
-          if (!Array.isArray(body.stops)) return res.status(400).json({ success: false, message: 'Hentian mesti dihantar sebagai senarai.' });
-          section.stops = body.stops.slice(0, 100).map((stop, index) => ({ name: clean(stop?.name, 150), address: clean(stop?.address, 500), pickupTime: clean(stop?.pickupTime, 20), order: Number.isInteger(Number(stop?.order)) ? Number(stop.order) : index + 1 })).filter(stop => stop.name || stop.address);
-        }
       }
       await db.collection('drivers').updateOne({ _id: driver._id }, { $set: { [action]: section, updatedAt: new Date() } });
       const updated = await db.collection('drivers').findOne({ _id: driver._id });

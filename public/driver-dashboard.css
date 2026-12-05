@@ -486,3 +486,27 @@ body.driver-page {
     -webkit-overflow-scrolling: touch;
   }
 }
+
+
+/* Admin-managed transport information: read-only presentation for drivers. */
+.transport-admin-readonly-note { display:flex; align-items:flex-start; gap:10px; margin:0 0 17px; padding:12px 14px; border:1px solid #d8eaf5; border-radius:12px; color:#2a5d7d; background:#f0f8fd; font-size:11px; line-height:1.65; }
+.transport-admin-readonly-note > span { flex:0 0 auto; font-size:16px; }
+.transport-admin-readonly-note p { margin:0; }
+.transport-info-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; min-width:0; }
+.transport-info-item { min-width:0; padding:14px 15px; border:1px solid #e2ebf2; border-radius:13px; background:linear-gradient(180deg,#fff,#f9fcfe); }
+.transport-info-item small { display:block; margin-bottom:6px; color:#8395a5; font-size:9px; font-weight:850; letter-spacing:.7px; text-transform:uppercase; }
+.transport-info-item strong { display:block; overflow-wrap:anywhere; color:#173b57; font-size:13px; font-weight:850; line-height:1.45; }
+.transport-empty { grid-column:1/-1; margin:0; padding:18px; border:1px dashed #d5e2eb; border-radius:12px; color:#8295a5; background:#fbfdff; font-size:12px; line-height:1.6; }
+.transport-stops-wrap { margin-top:20px; }
+.transport-stops-wrap h3 { margin:0 0 11px; color:#234762; font-size:13px; }
+.transport-stops-list { display:grid; gap:9px; margin:0; padding:0; list-style:none; counter-reset:route-stop; }
+.transport-stops-list li { position:relative; display:grid; grid-template-columns:32px minmax(0,1fr) auto; align-items:start; gap:10px; padding:12px; border:1px solid #e4edf3; border-radius:12px; background:#fbfdff; counter-increment:route-stop; }
+.transport-stops-list li:not(.transport-empty-stop)::before { content:counter(route-stop,decimal-leading-zero); display:grid; place-items:center; width:30px; height:30px; border-radius:10px; color:#17689e; background:#eaf5fb; font-size:10px; font-weight:900; }
+.transport-stop-name { display:block; color:#1a3f5d; font-size:12px; font-weight:850; }
+.transport-stop-address { display:block; margin-top:3px; color:#75899a; font-size:10px; line-height:1.5; overflow-wrap:anywhere; }
+.transport-stop-time { align-self:center; padding:6px 9px; border-radius:20px; color:#1c638b; background:#edf7fc; font-size:10px; font-weight:850; white-space:nowrap; }
+.transport-empty-stop { display:block !important; color:#8295a5; font-size:11px; }
+.transport-empty-stop::before { display:none !important; }
+.transport-admin-notes { margin:14px 0 0; padding:12px 14px; border-left:3px solid #5b9ec4; border-radius:8px; color:#617b8f; background:#f5f9fc; font-size:11px; line-height:1.6; white-space:pre-wrap; }
+@media(max-width:900px) { .transport-info-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .transport-info-grid { grid-template-columns:1fr; gap:8px; } .transport-info-item { padding:12px; } .transport-stops-list li { grid-template-columns:28px minmax(0,1fr); } .transport-stop-time { grid-column:2; justify-self:start; } }

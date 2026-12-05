@@ -10,9 +10,7 @@
 
   const steps = [
     { key: 'profile', title: 'Maklumat diri', action: 'profile', form: '#setupProfileForm' },
-    { key: 'documents', title: 'Lesen pemandu', action: 'documents', form: '#setupDocumentsForm' },
-    { key: 'vehicle', title: 'Maklumat van', action: 'vehicle', form: '#setupVehicleForm' },
-    { key: 'route', title: 'Laluan & jadual', action: 'route', form: '#setupRouteForm' }
+    { key: 'documents', title: 'Lesen pemandu', action: 'documents', form: '#setupDocumentsForm' }
   ];
   const state = { driver: null, missingSections: [], students: [], currentStep: 0, setupMode: false, activityTimer: null };
 
@@ -86,56 +84,80 @@
   function payloadFor(key, form) {
     if (key === 'profile') return collectForm(form, ['fullName', 'phone', 'address', 'emergencyContactName', 'emergencyContactPhone']);
     if (key === 'documents') return collectForm(form, ['licenseNumber', 'licenseClass', 'licenseExpiry', 'licenseFileUrl']);
-    if (key === 'vehicle') return collectForm(form, ['plateNumber', 'makeModel', 'capacity', 'roadTaxExpiry', 'insuranceExpiry', 'roadTaxFileUrl', 'insuranceFileUrl']);
-    if (key === 'route') {
-      const payload = collectForm(form, ['routeName', 'morningStart', 'afternoonStart', 'notes']);
-      payload.schools = String(form.elements.schools?.value || '').split(',').map(item => item.trim()).filter(Boolean);
-      payload.stops = parseStops(form.elements.stopsText?.value || '');
-      return payload;
-    }
     return {};
   }
-
 
   function validateSetupPayload(key, form, payload) {
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
     if (key === 'documents' && payload.licenseExpiry < today) {
       return { field: form.elements.licenseExpiry, message: 'Tarikh tamat lesen mesti hari ini atau tarikh akan datang.' };
     }
-    if (key === 'vehicle') {
-      if (Number(payload.capacity) < 1 || Number(payload.capacity) > 100 || !Number.isInteger(Number(payload.capacity))) {
-        return { field: form.elements.capacity, message: 'Kapasiti tempat duduk mesti antara 1 hingga 100.' };
-      }
-      if (payload.roadTaxExpiry < today) return { field: form.elements.roadTaxExpiry, message: 'Tarikh tamat road tax telah berlalu.' };
-      if (payload.insuranceExpiry < today) return { field: form.elements.insuranceExpiry, message: 'Tarikh tamat insurans telah berlalu.' };
-    }
-    if (key === 'route') {
-      if (!payload.stops.length || !payload.stops.some(stop => stop.name && stop.address)) {
-        return { field: form.elements.stopsText, message: 'Masukkan sekurang-kurangnya satu hentian dengan nama dan alamat lengkap. Gunakan format: Nama | Alamat | Masa.' };
-      }
-    }
     return null;
+  }
+
+  function displayDate(value) {
+    if (!value) return 'Belum ditetapkan';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
+    return new Intl.DateTimeFormat('ms-MY', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' }).format(date);
+  }
+
+  function infoItem(label, value) {
+    return `<div class="transport-info-item"><small>${escapeHtml(label)}</small><strong>${escapeHtml(value || 'Belum ditetapkan')}</strong></div>`;
+  }
+
+  function renderTransportInfo(driver) {
+    const vehicle = driver.vehicle || {};
+    const route = driver.route || {};
+    const hasVehicle = Boolean(vehicle.plateNumber);
+    const hasRoute = Boolean(route.routeName);
+    const vehicleStatus = $('#vehicleStatus');
+    const routeStatus = $('#routeStatus');
+    if (vehicleStatus) {
+      vehicleStatus.textContent = hasVehicle ? 'Ditetapkan Admin' : 'Belum ditetapkan';
+      vehicleStatus.classList.toggle('complete', hasVehicle);
+    }
+    if (routeStatus) {
+      routeStatus.textContent = hasRoute ? 'Ditetapkan Admin' : 'Belum ditetapkan';
+      routeStatus.classList.toggle('complete', hasRoute);
+    }
+    const vehicleGrid = $('#vehicleInfoGrid');
+    if (vehicleGrid) {
+      vehicleGrid.innerHTML = hasVehicle ? [
+        infoItem('Nombor pendaftaran', vehicle.plateNumber),
+        infoItem('Model / jenis van', vehicle.makeModel),
+        infoItem('Kapasiti tempat duduk', vehicle.capacity ? `${vehicle.capacity} orang` : ''),
+        infoItem('Road tax tamat', displayDate(vehicle.roadTaxExpiry)),
+        infoItem('Insurans tamat', displayDate(vehicle.insuranceExpiry))
+      ].join('') : '<p class="transport-empty">Maklumat van belum ditetapkan oleh Admin. Sila hubungi pihak pengurusan untuk mendapatkan maklumat kenderaan.</p>';
+    }
+    const routeGrid = $('#routeInfoGrid');
+    if (routeGrid) {
+      routeGrid.innerHTML = hasRoute ? [
+        infoItem('Nama laluan', route.routeName),
+        infoItem('Sekolah terlibat', Array.isArray(route.schools) && route.schools.length ? route.schools.join(', ') : 'Belum dinyatakan'),
+        infoItem('Waktu sesi pagi', route.morningStart || 'Belum ditetapkan'),
+        infoItem('Waktu sesi petang', route.afternoonStart || 'Belum ditetapkan')
+      ].join('') : '<p class="transport-empty">Laluan belum ditetapkan oleh Admin. Pihak pengurusan akan memaklumkan laluan dan jadual anda.</p>';
+    }
+    const stopsList = $('#routeStopsList');
+    if (stopsList) {
+      const stops = Array.isArray(route.stops) ? route.stops.slice().sort((a, b) => Number(a.order || 0) - Number(b.order || 0)) : [];
+      stopsList.innerHTML = stops.length ? stops.map(stop => `<li><span><strong class="transport-stop-name">${escapeHtml(stop.name || 'Hentian')}</strong><small class="transport-stop-address">${escapeHtml(stop.address || '')}</small></span><span class="transport-stop-time">${escapeHtml(stop.pickupTime || 'Masa belum ditetapkan')}</span></li>`).join('') : '<li class="transport-empty-stop">Belum ada hentian ditetapkan oleh Admin.</li>';
+    }
+    const notes = $('#routeAdminNotes');
+    if (notes) {
+      notes.textContent = route.notes || '';
+      notes.hidden = !route.notes;
+    }
   }
 
   function fillAllForms(driver) {
     const profile = { ...(driver.profile || {}), email: driver.email || '' };
     const documents = driver.documents || {};
-    const vehicle = driver.vehicle || {};
-    const route = driver.route || {};
-    const profileForms = ['#setupProfileForm', '#profileForm'];
-    const documentsForms = ['#setupDocumentsForm', '#documentsForm'];
-    const vehicleForms = ['#setupVehicleForm', '#vehicleForm'];
-    const routeForms = ['#setupRouteForm', '#routeForm'];
-
-    profileForms.forEach(selector => setForm($(selector), profile));
-    documentsForms.forEach(selector => setForm($(selector), documents));
-    vehicleForms.forEach(selector => setForm($(selector), vehicle));
-    routeForms.forEach(selector => setForm($(selector), {
-      ...route,
-      schools: (route.schools || []).join(', '),
-      stopsText: (route.stops || []).slice().sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
-        .map(stop => `${stop.name || ''} | ${stop.address || ''} | ${stop.pickupTime || ''}`).join('\n')
-    }));
+    ['#setupProfileForm', '#profileForm'].forEach(selector => setForm($(selector), profile));
+    ['#setupDocumentsForm', '#documentsForm'].forEach(selector => setForm($(selector), documents));
+    renderTransportInfo(driver);
   }
 
   function showFeedback(element, message, type = 'info') {
@@ -247,7 +269,7 @@
     $('#completionStatus').textContent = state.missingSections.length ? `${state.missingSections.length} bahagian` : 'Lengkap';
     $('#completionHint').textContent = state.missingSections.length ? 'Semak maklumat yang belum lengkap' : 'Maklumat wajib telah lengkap';
     $('#studentsStatus').textContent = `${state.students.length} pelajar`;
-    ['profile', 'documents', 'vehicle', 'route'].forEach(key => {
+    ['profile', 'documents'].forEach(key => {
       const badge = $(`#${key}Status`);
       if (!badge) return;
       const complete = !state.missingSections.includes(key);
@@ -415,9 +437,7 @@
   function bindForms() {
     const dashboardForms = [
       ['profileForm', 'profile', 'profile'],
-      ['documentsForm', 'documents', 'documents'],
-      ['vehicleForm', 'vehicle', 'vehicle'],
-      ['routeForm', 'route', 'route']
+      ['documentsForm', 'documents', 'documents']
     ];
     dashboardForms.forEach(([formId, action, key]) => {
       const form = $(`#${formId}`);

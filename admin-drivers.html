@@ -44,8 +44,8 @@
       </article>
     </section>
     <section class="driver-admin-card driver-directory-card">
-      <div class="driver-directory-header"><div><span class="driver-admin-kicker">DIRECTORY</span><h2>Registered Drivers</h2><p>Account status, assigned students and update reminders.</p></div><button class="btn btn-light-pro" id="refreshDrivers" type="button">↻ Refresh</button></div>
-      <div class="driver-admin-table-wrap"><table class="driver-admin-table"><thead><tr><th>Driver</th><th>Contact</th><th>Van</th><th>Students</th><th>Status</th><th>Actions</th></tr></thead><tbody id="driversTable"><tr><td colspan="6" class="driver-empty">Loading drivers…</td></tr></tbody></table></div>
+      <div class="driver-directory-header"><div><span class="driver-admin-kicker">DIRECTORY</span><h2>Registered Drivers</h2><p>Account status, assigned transport, students and update reminders.</p></div><button class="btn btn-light-pro" id="refreshDrivers" type="button">↻ Refresh</button></div>
+      <div class="driver-admin-table-wrap"><table class="driver-admin-table"><thead><tr><th>Driver</th><th>Contact</th><th>Van</th><th>Route</th><th>Students</th><th>Status</th><th>Actions</th></tr></thead><tbody id="driversTable"><tr><td colspan="7" class="driver-empty">Loading drivers…</td></tr></tbody></table></div>
     </section>
   </main>
 </div>
@@ -58,4 +58,67 @@
   </section>
 </div>
 <script src="app.js"></script><script src="admin-drivers.js" defer></script>
+
+<style>
+  .driver-transport-modal { width: min(920px, calc(100vw - 32px)); max-height: min(88vh, 900px); overflow-y: auto; }
+  .driver-transport-modal .transport-modal-head { padding-right: 34px; margin-bottom: 18px; }
+  .driver-transport-modal .transport-modal-head h2 { margin: 5px 0 6px; color: #153b5c; font-size: clamp(20px, 2.4vw, 27px); }
+  .driver-transport-modal .transport-modal-head p { margin: 0; color: #71869a; line-height: 1.6; font-size: 13px; }
+  .transport-admin-section { margin: 18px 0; padding: 18px; border: 1px solid #e2eaf1; border-radius: 16px; background: #fbfdff; }
+  .transport-admin-section h3 { display:flex; align-items:center; gap:9px; margin:0 0 14px; color:#173d5d; font-size:15px; }
+  .transport-admin-section h3 span { display:grid; place-items:center; width:30px; height:30px; border-radius:10px; color:#17669d; background:#e8f3fb; }
+  .transport-admin-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px 15px; }
+  .transport-admin-grid label { display:flex; flex-direction:column; gap:6px; min-width:0; color:#3f5c74; font-size:12px; font-weight:750; }
+  .transport-admin-grid label.wide { grid-column:1/-1; }
+  .transport-admin-grid input,.transport-admin-grid textarea { width:100%; min-width:0; min-height:42px; padding:10px 12px; border:1px solid #d7e2eb; border-radius:10px; outline:none; color:#193b57; background:white; font:inherit; font-weight:500; }
+  .transport-admin-grid textarea { min-height:100px; resize:vertical; }
+  .transport-admin-grid input:focus,.transport-admin-grid textarea:focus { border-color:#3187bd; box-shadow:0 0 0 3px rgba(49,135,189,.12); }
+  .transport-admin-help { margin:6px 0 0; color:#8294a3; font-size:11px; line-height:1.5; }
+  .transport-admin-owner-note { margin:0 0 15px; padding:11px 13px; border-radius:11px; color:#235b7b; background:#eef7fc; font-size:12px; line-height:1.6; }
+  .transport-modal-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:9px; padding-top:14px; }
+  .driver-row-actions button[data-action="transport"] { color:#174d75; border-color:#bdd7e8; background:#eef7fc; }
+  @media(max-width:680px) { .driver-transport-modal { padding:20px 15px; } .transport-admin-section { padding:14px; } .transport-admin-grid { grid-template-columns:1fr; } .transport-admin-grid label.wide { grid-column:auto; } .transport-modal-actions { display:grid; grid-template-columns:1fr 1fr; } .transport-modal-actions button { width:100%; } }
+</style>
+<div class="driver-assign-backdrop" id="transportDriverModal" aria-hidden="true">
+  <section class="driver-assign-modal driver-transport-modal" role="dialog" aria-modal="true" aria-labelledby="transportModalTitle">
+    <button class="driver-modal-close" type="button" id="closeTransportModal" aria-label="Tutup">×</button>
+    <div class="transport-modal-head">
+      <span class="driver-admin-kicker">PENGURUSAN PENTADBIR</span>
+      <h2 id="transportModalTitle">Tetapkan van & laluan</h2>
+      <p id="transportModalDriver">Pilih maklumat kenderaan dan perjalanan untuk pemandu.</p>
+    </div>
+    <p class="transport-admin-owner-note">Maklumat van, sekolah, waktu dan hentian ditentukan oleh Admin. Pemandu hanya boleh melihat maklumat yang telah ditetapkan di Driver Dashboard.</p>
+    <form id="transportAdminForm" novalidate>
+      <section class="transport-admin-section">
+        <h3><span>🚐</span> Maklumat van</h3>
+        <div class="transport-admin-grid">
+          <label>Nombor pendaftaran van *<input name="plateNumber" maxlength="20" required placeholder="Contoh: JXX 1234"></label>
+          <label>Model / jenis kenderaan<input name="makeModel" maxlength="120" placeholder="Contoh: Toyota Hiace"></label>
+          <label>Kapasiti tempat duduk *<input name="capacity" type="number" min="1" max="100" step="1" required placeholder="Contoh: 12"></label>
+          <label>Road tax tamat *<input name="roadTaxExpiry" type="date" required></label>
+          <label>Insurans tamat *<input name="insuranceExpiry" type="date" required></label>
+          <label>Pautan road tax (HTTPS sahaja)<input name="roadTaxFileUrl" type="url" maxlength="1000" placeholder="https://..."></label>
+          <label class="wide">Pautan insurans (HTTPS sahaja)<input name="insuranceFileUrl" type="url" maxlength="1000" placeholder="https://..."></label>
+        </div>
+      </section>
+      <section class="transport-admin-section">
+        <h3><span>🗺️</span> Laluan & jadual</h3>
+        <div class="transport-admin-grid">
+          <label class="wide">Nama laluan *<input name="routeName" maxlength="150" required placeholder="Contoh: Bertam Perdana – Sekolah sekitar Bertam"></label>
+          <label class="wide">Sekolah yang diliputi<input name="schools" maxlength="500" placeholder="Pisahkan nama sekolah dengan koma"></label>
+          <label>Waktu mula sesi pagi<input name="morningStart" type="time"></label>
+          <label>Waktu mula sesi petang<input name="afternoonStart" type="time"></label>
+          <label class="wide">Senarai hentian *<textarea name="stopsText" required placeholder="Satu hentian setiap baris: Nama hentian | Alamat penuh | Waktu ambil&#10;Contoh: Taman Mutiara | Jalan Mutiara 2, Bertam | 6:40"></textarea><small class="transport-admin-help">Setiap baris: Nama hentian | Alamat penuh | Waktu ambil. Sekurang-kurangnya satu hentian diperlukan.</small></label>
+          <label class="wide">Catatan laluan<textarea name="notes" maxlength="1000" placeholder="Arahan atau maklumat tambahan untuk pemandu"></textarea></label>
+        </div>
+      </section>
+      <div id="transportAdminMessage" class="driver-admin-message" role="status" aria-live="polite"></div>
+      <div class="transport-modal-actions">
+        <button class="btn btn-light-pro" id="cancelTransportModal" type="button">Batal</button>
+        <button class="btn btn-primary-pro" id="saveTransport" type="submit">Simpan maklumat pengangkutan</button>
+      </div>
+    </form>
+  </section>
+</div>
+
 </body></html>

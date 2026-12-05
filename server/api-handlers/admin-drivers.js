@@ -134,6 +134,60 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ success: true, message: 'Senarai pelajar pemandu dikemas kini.' });
     }
 
+    if (req.method === 'POST' && action === 'update-transport') {
+      const driverId = clean(body.driverId, 80);
+      if (!ObjectId.isValid(driverId)) return res.status(400).json({ success: false, message: 'ID pemandu tidak sah.' });
+      const target = await db.collection('drivers').findOne({ _id: new ObjectId(driverId) }, { projection: { _id: 1 } });
+      if (!target) return res.status(404).json({ success: false, message: 'Pemandu tidak ditemui.' });
+      const sourceVehicle = body.vehicle && typeof body.vehicle === 'object' ? body.vehicle : {};
+      const sourceRoute = body.route && typeof body.route === 'object' ? body.route : {};
+      const plateNumber = clean(sourceVehicle.plateNumber, 20).toUpperCase();
+      const makeModel = clean(sourceVehicle.makeModel, 120);
+      const capacity = Number(sourceVehicle.capacity);
+      const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+      const parseDate = value => {
+        const text = String(value || '');
+        if (!datePattern.test(text)) return null;
+        const date = new Date(`${text}T00:00:00.000Z`);
+        return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text ? date : null;
+      };
+      const roadTaxExpiry = parseDate(sourceVehicle.roadTaxExpiry);
+      const insuranceExpiry = parseDate(sourceVehicle.insuranceExpiry);
+      const roadTaxFileUrl = clean(sourceVehicle.roadTaxFileUrl, 1000);
+      const insuranceFileUrl = clean(sourceVehicle.insuranceFileUrl, 1000);
+      if (!plateNumber || !Number.isInteger(capacity) || capacity < 1 || capacity > 100 || !roadTaxExpiry || !insuranceExpiry) {
+        return res.status(400).json({ success: false, message: 'Lengkapkan nombor pendaftaran, kapasiti (1–100), tarikh road tax dan tarikh insurans yang sah.' });
+      }
+      if ([roadTaxFileUrl, insuranceFileUrl].some(url => url && !/^https:\/\//i.test(url))) {
+        return res.status(400).json({ success: false, message: 'Pautan dokumen hanya dibenarkan menggunakan HTTPS.' });
+      }
+      const routeName = clean(sourceRoute.routeName, 150);
+      const schools = Array.isArray(sourceRoute.schools) ? [...new Set(sourceRoute.schools.slice(0, 20).map(item => clean(item, 150)).filter(Boolean))] : [];
+      const morningStart = clean(sourceRoute.morningStart, 5);
+      const afternoonStart = clean(sourceRoute.afternoonStart, 5);
+      const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+      if ((morningStart && !timePattern.test(morningStart)) || (afternoonStart && !timePattern.test(afternoonStart))) {
+        return res.status(400).json({ success: false, message: 'Format waktu laluan tidak sah.' });
+      }
+      const rawStops = Array.isArray(sourceRoute.stops) ? sourceRoute.stops.slice(0, 100) : [];
+      const stops = rawStops.map((stop, index) => ({
+        name: clean(stop?.name, 150),
+        address: clean(stop?.address, 500),
+        pickupTime: clean(stop?.pickupTime, 5),
+        order: index + 1
+      })).filter(stop => stop.name || stop.address);
+      if (!routeName || !stops.length || stops.some(stop => !stop.name || !stop.address || (stop.pickupTime && !timePattern.test(stop.pickupTime)))) {
+        return res.status(400).json({ success: false, message: 'Masukkan nama laluan dan sekurang-kurangnya satu hentian yang mempunyai nama serta alamat penuh. Semak juga format waktu.' });
+      }
+      const vehicle = { plateNumber, makeModel, capacity, roadTaxExpiry, insuranceExpiry, roadTaxFileUrl, insuranceFileUrl };
+      const route = { routeName, schools, morningStart, afternoonStart, stops, notes: clean(sourceRoute.notes, 1000) };
+      await db.collection('drivers').updateOne(
+        { _id: new ObjectId(driverId) },
+        { $set: { vehicle, route, transportUpdatedAt: new Date(), updatedAt: new Date() } }
+      );
+      return res.status(200).json({ success: true, message: 'Maklumat van dan laluan telah ditetapkan oleh Admin.' });
+    }
+
     if (req.method === 'POST' && action === 'request-update') {
       const driverId = clean(body.driverId, 80);
       if (!ObjectId.isValid(driverId)) return res.status(400).json({ success: false, message: 'ID pemandu tidak sah.' });
