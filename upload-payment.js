@@ -1,71 +1,114 @@
 const { ObjectId } = require("mongodb");
-const { connectToDatabase } = require("./_db");
+const { connectToDatabase } = require("../_db");
+const { requireParent } = require("../_auth");
 
-function cleanDate(value) {
-  if (!value) return "";
-  try {
-    return new Date(value).toLocaleDateString("en-GB");
-  } catch (error) {
-    return "";
-  }
+
+function getMalaysiaTodayDate() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date());
+
+  const year = parts.find(part => part.type === "year").value;
+  const month = parts.find(part => part.type === "month").value;
+  const day = parts.find(part => part.type === "day").value;
+
+  return `${year}-${month}-${day}`;
 }
 
-function defaultAnnouncements() {
-  return [
-    {
-      id: "DEFAULT_DELAY",
-      title: "Delay Notice",
-      type: "Delay Notice",
-      priority: "Urgent",
-      message: "The van may be late due to traffic or weather. Please check this dashboard for updates.",
-      date: new Date().toLocaleDateString("en-GB"),
-      status: "Active"
-    },
-    {
-      id: "DEFAULT_PAYMENT",
-      title: "Payment Reminder",
-      type: "Payment Reminder",
-      priority: "Important",
-      message: "Please upload your monthly payment receipt before the 5th of every month.",
-      date: new Date().toLocaleDateString("en-GB"),
-      status: "Active"
-    }
-  ];
-}
 
 module.exports = async function handler(req, res) {
-  if (req.method !== "GET") {
+  if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
-      message: "Method not allowed. Use GET only."
+      message: "Method not allowed. Use POST only."
     });
   }
 
   try {
-    const parentId = (req.query.parentId || "").trim();
-    const queryEmail = (req.query.email || "").trim().toLowerCase();
+    const data = req.body || {};
+    const { db } = await connectToDatabase();
+    const auth = await requireParent(db, req, res);
+    if (!auth) return;
+    const parent = auth.user;
+    const parentId = parent._id.toString();
+    const parentEmailFromClient = String(parent.email || "").trim().toLowerCase();
+    const studentId = (data.studentId || "").trim();
+    const paymentMode = (data.paymentMode || "one").trim();
+    const studentIdsFromClient = Array.isArray(data.studentIds)
+      ? data.studentIds.map(id => String(id || "").trim()).filter(Boolean)
+      : [];
+    const month = (data.month || "").trim();
+    const clientAmountSubmitted = Number(data.amount || 0);
+    const datePaid = getMalaysiaTodayDate();
+    const receiptName = (data.receiptName || "").trim();
+    const receiptType = (data.receiptType || "").trim();
+    const receiptSize = Number(data.receiptSize || 0);
+    const receiptDataUrl = (data.receiptDataUrl || "").trim();
+    const note = String(data.note || "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ").trim().slice(0, 1000);
 
-    if (!parentId && !queryEmail) {
+    if (!parentId && !parentEmailFromClient) {
       return res.status(400).json({
         success: false,
-        message: "Parent ID or email is missing. Please login again."
+        message: "Parent ID is missing. Please login again."
       });
     }
 
-    const { db } = await connectToDatabase();
-
-    let parent = null;
-
-    if (parentId) {
-      try {
-        parent = await db.collection("parents").findOne({ _id: new ObjectId(parentId) });
-      } catch (error) {
-        parent = null;
-      }
+    if ((!studentId && studentIdsFromClient.length === 0) || !month || !receiptName || !receiptDataUrl) {
+      return res.status(400).json({
+        success: false,
+        message: "Please fill in all payment details and upload receipt."
+      });
     }
 
-    if (!parent && queryEmail) {
-      parent = await db.collection("parents").findOne({ email: queryEmail });
+    const dataUrlMatch = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/]+={0,2})$/.exec(receiptDataUrl);
+    if (!dataUrlMatch) {
+      return res.status(400).json({
+        success: false,
+        message: "Format resit tidak disokong. Gunakan JPG, PNG, WebP atau PDF sahaja."
+      });
+    }
+
+    const detectedMime = dataUrlMatch[1].toLowerCase();
+    const receiptBuffer = Buffer.from(dataUrlMatch[2], "base64");
+    if (!receiptBuffer.length || receiptBuffer.length > 1.5 * 1024 * 1024) {
+      return res.status(400).json({ success: false, message: "Saiz fail resit mesti di bawah 1.5MB." });
+    }
+
+    // Verify file signatures, not just the browser-supplied MIME type.
+    const isJpeg = detectedMime === "image/jpeg" && receiptBuffer.length >= 3 && receiptBuffer[0] === 0xff && receiptBuffer[1] === 0xd8 && receiptBuffer[2] === 0xff;
+    const isPng = detectedMime === "image/png" && receiptBuffer.length >= 8 && receiptBuffer.subarray(0, 8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]));
+    const isWebp = detectedMime === "image/webp" && receiptBuffer.length >= 12 && receiptBuffer.toString("ascii", 0, 4) === "RIFF" && receiptBuffer.toString("ascii", 8, 12) === "WEBP";
+    const isPdf = detectedMime === "application/pdf" && receiptBuffer.subarray(0, 5).toString("ascii") === "%PDF-";
+    if (!(isJpeg || isPng || isWebp || isPdf)) {
+      return res.status(400).json({ success: false, message: "Kandungan fail tidak sepadan dengan format resit yang dipilih." });
+    }
+
+    // Store verified metadata rather than trusting client-supplied MIME and byte size.
+    const safeReceiptType = detectedMime;
+    const safeReceiptSize = receiptBuffer.length;
+    const safeReceiptName = String(receiptName || "resit").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 160) || "resit";
+
+    const targetStudentIds = paymentMode === "all" ? studentIdsFromClient : [studentId];
+
+    if (targetStudentIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please choose at least one student."
+      });
+    }
+
+    let studentObjectIds;
+
+    try {
+      studentObjectIds = targetStudentIds.map(id => new ObjectId(id));
+    } catch (error) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid student ID. Please refresh and try again."
+      });
     }
 
     if (!parent) {
@@ -75,113 +118,103 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const parentEmail = (parent.email || queryEmail || "").toLowerCase();
     const parentIdString = parent._id.toString();
+    const parentEmail = (parent.email || parentEmailFromClient || "").toLowerCase();
 
-    const studentsRaw = await db
-      .collection("students")
-      .find({
-        $or: [
-          { parentId: parentIdString },
-          { parentEmail: parentEmail }
-        ]
-      })
-      .sort({ createdAt: -1 })
-      .toArray();
+    const students = await db.collection("students").find({
+      _id: { $in: studentObjectIds },
+      $or: [
+        { parentId: parentIdString },
+        { parentEmail: parentEmail }
+      ]
+    }).toArray();
 
-    const paymentsRaw = await db
-      .collection("payments")
-      .find({
-        $or: [
-          { parentId: parentIdString },
-          { parentEmail: parentEmail }
-        ]
-      })
-      .sort({ createdAt: -1 })
-      .toArray();
-
-    let announcementsRaw = [];
-
-    try {
-      announcementsRaw = await db
-        .collection("announcements")
-        .find({ status: "Active" })
-        .sort({ createdAt: -1 })
-        .limit(5)
-        .toArray();
-    } catch (error) {
-      announcementsRaw = [];
+    if (students.length !== targetStudentIds.length) {
+      return res.status(404).json({
+        success: false,
+        message: "One or more student records were not found for this parent."
+      });
     }
 
-    const children = studentsRaw.map(student => ({
-      id: student._id.toString(),
-      parentId: student.parentId,
-      parentName: student.parentName,
-      parentPhone: student.parentPhone,
-      parentEmail: student.parentEmail,
-      name: student.name,
-      school: student.school,
-      classYear: student.classYear,
-      session: student.session,
-      homeAddress: student.homeAddress,
-      pickupLocation: student.pickupLocation,
-      notes: student.notes || "",
-      paymentStatus: student.paymentStatus || "Unpaid",
-      status: student.status || "Pending Review",
-      createdAt: cleanDate(student.createdAt)
-    }));
+    const studentsWithoutAmount = students.filter(student => !Number(student.monthlyAmount || 0));
 
-    const payments = paymentsRaw.map(payment => ({
-      id: payment._id.toString(),
-      parentId: payment.parentId,
-      studentId: payment.studentId,
-      parentName: payment.parentName,
-      studentName: payment.studentName,
-      month: payment.month,
-      amount: Number(payment.amount || 0),
-      datePaid: payment.datePaid || "",
-      receiptName: payment.receiptName || "No file",
-      note: payment.note || "",
-      status: payment.status || "Pending",
-      createdAt: cleanDate(payment.createdAt),
-      createdSort: payment.createdAt || new Date()
-    }));
+    if (studentsWithoutAmount.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Admin has not set the payment amount for one or more selected students yet. Please contact admin."
+      });
+    }
 
-    const announcements =
-      announcementsRaw.length > 0
-        ? announcementsRaw.map(item => ({
-            id: item._id.toString(),
-            title: item.title,
-            type: item.type || item.category || "General",
-            priority: item.priority || "Normal",
-            message: item.message,
-            date: cleanDate(item.createdAt || item.date),
-            status: item.status || "Active"
-          }))
-        : defaultAnnouncements();
+    const batchId = paymentMode === "all"
+      ? `PAYALL_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+      : "";
+
+    const paymentDocs = students.map(student => {
+      const amount = Number(student.monthlyAmount || 0);
+
+      return {
+        parentId: parentIdString,
+        parentName: parent.name,
+        parentPhone: parent.phone,
+        parentEmail: parent.email,
+        studentId: student._id.toString(),
+        studentName: student.name,
+        school: student.school || "",
+        kafa: student.kafa || "",
+        kafaSession: student.kafaSession || "",
+        paymentMode: paymentMode === "all" ? "All Children" : "Single Child",
+        batchId,
+        month,
+        amount,
+        amountMode: "Admin Set Amount (RM)",
+        clientAmountSubmitted,
+        datePaid,
+        dateSource: "Auto server date - Asia/Kuala_Lumpur",
+        receiptName: safeReceiptName,
+        receiptType: safeReceiptType,
+        receiptSize: safeReceiptSize,
+        receiptDataUrl,
+        note,
+        status: "Pending",
+        createdAt: new Date(),
+        updatedAt: new Date()
+      };
+    });
+
+    const result = await db.collection("payments").insertMany(paymentDocs);
+
+    await db.collection("students").updateMany(
+      { _id: { $in: studentObjectIds } },
+      {
+        $set: {
+          paymentStatus: "Pending",
+          updatedAt: new Date()
+        }
+      }
+    );
 
     return res.status(200).json({
       success: true,
-      parent: {
-        id: parent._id.toString(),
-        name: parent.name,
-        phone: parent.phone,
-        email: parent.email,
-        status: parent.status || "Active",
-        role: parent.role || "parent"
-      },
-      children,
-      payments,
-      announcements
+      message: paymentMode === "all"
+        ? "Payment proof saved for all selected children."
+        : "Payment proof and receipt image saved successfully.",
+      paymentMode,
+      paymentCount: paymentDocs.length,
+      paymentIds: Object.values(result.insertedIds || {}).map(id => id.toString()),
+      batchId
     });
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Failed to load parent dashboard.",
-      error: {
-        name: error.name,
-        message: error.message
-      }
+      message: "Failed to upload payment proof.",
     });
   }
 };
+
+// MUTAHUS_FIX_PAYMENT_DATE_TODAY_ONLY
+
+// MUTAHUS_STEP26_PAYMENT_ADMIN_AMOUNT_SCHOOL_KAFA_RECEIPT_FIX
+
+// MUTAHUS_STEP29_PAYMENT_PAY_ALL_OR_ONE_CHILD
+
+// MUTAHUS_STEP30_USER_COMPLAINT_FIXES
