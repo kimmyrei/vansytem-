@@ -1,7 +1,7 @@
 'use strict';
 
-// Single Vercel Function dispatcher. Public API paths are rewritten to /api
-// with the original logical endpoint in the __apiRoute query parameter.
+// All public API URLs are rewritten to this single Vercel Function.
+// Each handler retains its own server-side authentication and validation.
 const handlers = {
   'add-student': require('../server/api-handlers/add-student'),
   'admin-dashboard': require('../server/api-handlers/admin-dashboard'),
@@ -20,17 +20,14 @@ const handlers = {
   'upload-payment': require('../server/api-handlers/upload-payment')
 };
 
-function getQueryValue(value) {
-  if (Array.isArray(value)) return String(value[0] || '');
-  return value == null ? '' : String(value);
-}
+function readRoute(req) {
+  const queryValue = req.query && req.query.__apiRoute;
+  if (Array.isArray(queryValue)) return String(queryValue[0] || '');
+  if (queryValue) return String(queryValue);
 
-function getRoute(req) {
-  const fromQuery = getQueryValue(req.query && req.query.__apiRoute);
-  if (fromQuery) return fromQuery;
-
+  // Fallback for local adapters that do not populate req.query automatically.
   try {
-    const url = new URL(req.url || '/', 'https://vansytem.invalid');
+    const url = new URL(req.url || '/', 'https://vercel.local');
     return url.searchParams.get('__apiRoute') || '';
   } catch (_) {
     return '';
@@ -39,30 +36,18 @@ function getRoute(req) {
 
 module.exports = async function apiDispatcher(req, res) {
   res.setHeader('Cache-Control', 'no-store, private');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-
-  const route = getRoute(req);
-
-  // This endpoint requires no database. Use it after deployment to verify
-  // that /api/* rewrites reach the shared function correctly.
-  if (route === 'health') {
-    return res.status(200).json({
-      success: true,
-      service: 'vansytem-api',
-      router: 'shared-function-v2',
-      message: 'API route is connected.'
-    });
-  }
-
+  const route = readRoute(req);
   const handler = handlers[route];
+
   if (!handler) {
     return res.status(404).json({
       success: false,
-      message: 'API endpoint tidak ditemui.',
-      route: route || null
+      message: 'API endpoint tidak ditemui.'
     });
   }
 
+  // Remove only the internal rewrite selector. Preserve all original query
+  // parameters such as ?action=..., ?limit=... and other endpoint arguments.
   if (req.query && typeof req.query === 'object') {
     const cleanQuery = { ...req.query };
     delete cleanQuery.__apiRoute;
@@ -72,11 +57,11 @@ module.exports = async function apiDispatcher(req, res) {
   try {
     return await handler(req, res);
   } catch (error) {
-    console.error('Van System API dispatcher error:', route, error && error.message);
+    console.error('API dispatcher error:', route, error && error.message);
     if (!res.headersSent) {
       return res.status(500).json({
         success: false,
-        message: 'Permintaan API gagal diproses. Semak Function Logs di Vercel.'
+        message: 'Permintaan tidak dapat diproses. Sila cuba lagi.'
       });
     }
   }
