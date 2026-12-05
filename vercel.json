@@ -38,64 +38,68 @@
   ],
   "rewrites": [
     {
+      "source": "/api/health",
+      "destination": "/api?__apiRoute=health"
+    },
+    {
       "source": "/api/add-student",
-      "destination": "/api/index?__apiRoute=add-student"
+      "destination": "/api?__apiRoute=add-student"
     },
     {
       "source": "/api/admin-dashboard",
-      "destination": "/api/index?__apiRoute=admin-dashboard"
+      "destination": "/api?__apiRoute=admin-dashboard"
     },
     {
       "source": "/api/admin-drivers",
-      "destination": "/api/index?__apiRoute=admin-drivers"
+      "destination": "/api?__apiRoute=admin-drivers"
     },
     {
       "source": "/api/admin-parents",
-      "destination": "/api/index?__apiRoute=admin-parents"
+      "destination": "/api?__apiRoute=admin-parents"
     },
     {
       "source": "/api/admin-payments",
-      "destination": "/api/index?__apiRoute=admin-payments"
+      "destination": "/api?__apiRoute=admin-payments"
     },
     {
       "source": "/api/admin-students",
-      "destination": "/api/index?__apiRoute=admin-students"
+      "destination": "/api?__apiRoute=admin-students"
     },
     {
       "source": "/api/driver",
-      "destination": "/api/index?__apiRoute=driver"
+      "destination": "/api?__apiRoute=driver"
     },
     {
       "source": "/api/login-driver",
-      "destination": "/api/index?__apiRoute=login-driver"
+      "destination": "/api?__apiRoute=login-driver"
     },
     {
       "source": "/api/login-parent",
-      "destination": "/api/index?__apiRoute=login-parent"
+      "destination": "/api?__apiRoute=login-parent"
     },
     {
       "source": "/api/logout",
-      "destination": "/api/index?__apiRoute=logout"
+      "destination": "/api?__apiRoute=logout"
     },
     {
       "source": "/api/parent-dashboard",
-      "destination": "/api/index?__apiRoute=parent-dashboard"
+      "destination": "/api?__apiRoute=parent-dashboard"
     },
     {
       "source": "/api/register-parent",
-      "destination": "/api/index?__apiRoute=register-parent"
+      "destination": "/api?__apiRoute=register-parent"
     },
     {
       "source": "/api/update-payment-status",
-      "destination": "/api/index?__apiRoute=update-payment-status"
+      "destination": "/api?__apiRoute=update-payment-status"
     },
     {
       "source": "/api/update-student-status",
-      "destination": "/api/index?__apiRoute=update-student-status"
+      "destination": "/api?__apiRoute=update-student-status"
     },
     {
       "source": "/api/upload-payment",
-      "destination": "/api/index?__apiRoute=upload-payment"
+      "destination": "/api?__apiRoute=upload-payment"
     }
   ],
   "$schema": "https://openapi.vercel.sh/vercel.json"
