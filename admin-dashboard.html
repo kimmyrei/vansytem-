@@ -6,6 +6,142 @@
     <meta name="theme-color" content="#143f73">
     <title>Admin Dashboard | MUTHAQUS GLOBAL ENTERPRISE</title>
     <link rel="stylesheet" href="./style.css">
+    <style id="muthaqus-categorized-admin-sidebar">
+    /* Categorized admin sidebar — dashboard page only */
+    .admin-side {
+        width: 278px;
+        flex: 0 0 278px;
+        box-sizing: border-box;
+        padding: 20px 14px 16px;
+    }
+
+    .admin-side .sidebar-brand {
+        gap: 11px;
+        padding: 0 7px 19px;
+        margin-bottom: 18px;
+    }
+
+    .admin-side .sidebar-brand strong {
+        font-size: 15px;
+        line-height: 1.25;
+        letter-spacing: .01em;
+    }
+
+    .admin-side .sidebar-brand small {
+        display: block;
+        margin-top: 4px;
+        font-size: 12px;
+    }
+
+    .admin-side .sidebar-menu-categorized {
+        display: flex !important;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: 13px;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding: 2px 4px 16px 0;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(191, 219, 254, .42) transparent;
+    }
+
+    .admin-side .sidebar-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 0 0 11px;
+        border-bottom: 1px solid rgba(219, 234, 254, .13);
+    }
+
+    .admin-side .sidebar-group-last {
+        padding-bottom: 2px;
+        border-bottom: 0;
+    }
+
+    .admin-side .sidebar-group-label {
+        display: block;
+        padding: 0 12px;
+        margin: 0 0 3px;
+        color: #9fc2e5;
+        font-size: 9px;
+        line-height: 1.4;
+        font-weight: 900;
+        letter-spacing: .16em;
+    }
+
+    .admin-side .sidebar-menu-categorized a {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        width: 100%;
+        min-height: 40px;
+        box-sizing: border-box;
+        padding: 9px 12px;
+        margin: 0;
+        border: 1px solid transparent;
+        border-radius: 11px;
+        background: transparent;
+        color: #e6f1fb;
+        font-size: 13px;
+        line-height: 1.25;
+        font-weight: 750;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background .18s ease, border-color .18s ease, transform .18s ease;
+    }
+
+    .admin-side .sidebar-menu-categorized a > span {
+        display: inline-grid;
+        flex: 0 0 25px;
+        width: 25px;
+        height: 25px;
+        place-items: center;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, .09);
+        font-size: 14px;
+    }
+
+    .admin-side .sidebar-menu-categorized a:hover {
+        transform: translateX(2px);
+        border-color: rgba(191, 219, 254, .20);
+        background: rgba(255, 255, 255, .09);
+    }
+
+    .admin-side .sidebar-menu-categorized a.active {
+        border-color: rgba(147, 197, 253, .22);
+        background: linear-gradient(100deg, rgba(73, 142, 207, .38), rgba(255, 255, 255, .12));
+        color: #fff;
+        box-shadow: inset 3px 0 0 #d9edff, 0 7px 18px rgba(3, 20, 38, .12);
+    }
+
+    .admin-side .sidebar-menu-categorized a.active > span {
+        background: rgba(255, 255, 255, .16);
+    }
+
+    .admin-side .sidebar-menu-categorized a.sidebar-whatsapp {
+        border-color: rgba(52, 211, 153, .18);
+        background: rgba(16, 185, 129, .13);
+        color: #d7fff0;
+    }
+
+    .admin-side .sidebar-menu-categorized a.sidebar-whatsapp:hover {
+        background: rgba(16, 185, 129, .22);
+        border-color: rgba(52, 211, 153, .36);
+    }
+
+    .admin-side .sidebar-bottom {
+        flex: 0 0 auto;
+        padding-top: 12px;
+    }
+
+    @media (max-height: 760px) and (min-width: 901px) {
+        .admin-side .sidebar-menu-categorized { gap: 8px; }
+        .admin-side .sidebar-group { padding-bottom: 7px; }
+        .admin-side .sidebar-menu-categorized a { min-height: 35px; padding-top: 6px; padding-bottom: 6px; }
+        .admin-side .sidebar-group-label { font-size: 8px; }
+    }
+</style>
 </head>
 <body>
 
@@ -20,16 +156,42 @@
         </div>
     </div>
 
-    <nav class="sidebar-menu">
-        <a href="admin-operations.html"><span>🚐</span> Operations</a>
-        <a class="active" href="admin-dashboard.html"><span>📊</span> Dashboard</a>
-        <a class="" href="admin-students.html"><span>🎒</span> Students</a>
-        <a class="" href="admin-parents.html"><span>👨‍👩‍👧</span> Parents</a>
-        <a class="" href="admin-payments.html"><span>💳</span> Payments</a>
-        <a class="" href="admin-drivers.html"><span>🚐</span> Driver Management</a>
-        <a class="" href="admin-announcements.html"><span>📢</span> Announcements</a>
-        <a href="admin-rules.html"><span>📘</span> Manage Rules</a>
-        <a class="" href="admin-settings.html"><span>⚙️</span> Settings</a>
+    <nav class="sidebar-menu sidebar-menu-categorized" aria-label="Admin navigation">
+        <section class="sidebar-group">
+            <span class="sidebar-group-label">WORKSPACE</span>
+            <a href="admin-operations.html"><span>🚐</span> Operations</a>
+            <a class="active" href="admin-dashboard.html" aria-current="page"><span>📊</span> Dashboard</a>
+        </section>
+
+        <section class="sidebar-group">
+            <span class="sidebar-group-label">PEOPLE & TRANSPORT</span>
+            <a href="admin-students.html"><span>🎒</span> Students</a>
+            <a href="admin-parents.html"><span>👨‍👩‍👧</span> Parents</a>
+            <a href="admin-drivers.html"><span>🚐</span> Driver Management</a>
+        </section>
+
+        <section class="sidebar-group">
+            <span class="sidebar-group-label">FINANCE</span>
+            <a href="admin-payments.html"><span>💳</span> Payments</a>
+        </section>
+
+        <section class="sidebar-group">
+            <span class="sidebar-group-label">COMMUNICATION</span>
+            <a href="admin-announcements.html"><span>📢</span> Announcements</a>
+            <a class="sidebar-whatsapp" href="https://wa.me/60178078271" target="_blank" rel="noopener noreferrer"><span>💬</span> WhatsApp</a>
+        </section>
+
+        <section class="sidebar-group">
+            <span class="sidebar-group-label">BUSINESS TOOLS</span>
+            <a href="admin-maintenance.html"><span>🔧</span> Maintenance</a>
+            <a href="admin-analytics.html"><span>📈</span> Analytics</a>
+        </section>
+
+        <section class="sidebar-group sidebar-group-last">
+            <span class="sidebar-group-label">SETTINGS</span>
+            <a href="admin-rules.html"><span>📘</span> Manage Rules</a>
+            <a href="admin-settings.html"><span>⚙️</span> Settings</a>
+        </section>
     </nav>
 
     <div class="sidebar-bottom">
